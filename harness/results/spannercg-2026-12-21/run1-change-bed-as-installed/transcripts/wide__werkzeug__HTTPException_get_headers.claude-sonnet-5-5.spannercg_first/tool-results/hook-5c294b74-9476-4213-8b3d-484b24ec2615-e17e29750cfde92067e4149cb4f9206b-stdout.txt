@@ -1,0 +1,397 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG (.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with the symbols you are about to change or a natural-language question: one call returns their verbatim line-numbered source, the call paths between them and their blast-radius dependents. Treat returned source as already read; reach for grep or Read only for what the response omitted.
+
+ISSUE:
+The method name `get_headers` on `HTTPException` (src/werkzeug/exceptions.py) does not say which headers it returns. Rename `HTTPException.get_headers` to `response_headers`. The rename must cover the base class, every subclass that overrides it, and every place that calls or refers to it, including tests. Leave comments, docstrings and other documentation text unchanged. Behavior must not change: the project must still work and its tests must pass.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 86 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `get_headers` (src/werkzeug/exceptions.py:126) — 5 callers in `src/werkzeug/exceptions.py`; tested via callers: `tests/test_exceptions.py`
+- `get_headers` (src/werkzeug/exceptions.py:327) — 1 caller; tests: `tests/test_exceptions.py`
+- `get_headers` (src/werkzeug/exceptions.py:391) — 1 caller; tests: `tests/test_exceptions.py`
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/werkzeug/exceptions.py`** — references(references), name(calls), Response(references), get_response(method), get_response(calls), +13 more
+
+```python
+65	    from .wrappers.response import Response as WSGIResponse
+66	
+67	
+68	class HTTPException(Exception):
+69	    """The base class for all HTTP exceptions. This exception can be called as a WSGI
+70	    application to render a default error page or you can catch the subclasses
+71	    of it independently and render nicer error messages.
+72	
+73	    .. versionchanged:: 2.1
+74	        Removed the ``wrap`` class method.
+75	    """
+76	
+77	    code: int | None = None
+78	    description: str | None = None
+79	
+80	    def __init__(
+81	        self,
+82	        description: str | None = None,
+83	        response: SansIOResponse | None = None,
+84	    ) -> None:
+85	        super().__init__()
+86	        if description is not None:
+87	            self.description = description
+88	        self.response = response
+89	
+90	    @property
+91	    def name(self) -> str:
+92	        """The status name."""
+93	        try:
+94	            return HTTPStatus(self.code or 0).phrase
+95	        except ValueError:
+96	            return "Unknown"
+97	
+98	    def get_description(
+99	        self,
+100	        environ: WSGIEnvironment | None = None,
+101	        scope: dict[str, t.Any] | None = None,
+102	    ) -> str:
+103	        """Get the description."""
+104	        if self.description is None:
+105	            description = ""
+106	        else:
+107	            description = self.description
+108	
+109	        description = escape(description).replace("\n", Markup("<br>"))
+110	        return f"<p>{description}</p>"
+111	
+112	    def get_body(
+113	        self,
+114	        environ: WSGIEnvironment | None = None,
+115	        scope: dict[str, t.Any] | None = None,
+116	    ) -> str:
+117	        """Get the HTML body."""
+118	        return (
+119	            "<!doctype html>\n"
+120	            "<html lang=en>\n"
+121	            f"<title>{self.code} {escape(self.name)}</title>\n"
+122	            f"<h1>{escape(self.name)}</h1>\n"
+123	            f"{self.get_description(environ)}\n"
+124	        )
+125	
+126	    def get_headers(
+127	        self,
+128	        environ: WSGIEnvironment | None = None,
+129	        scope: dict[str, t.Any] | None = None,
+130	    ) -> list[tuple[str, str]]:
+131	        """Get a list of headers."""
+132	        return [("Content-Type", "text/html; charset=utf-8")]
+133	
+134	    @t.overload
+135	    def get_response(
+136	        self,
+137	        environ: WSGIEnvironment | WSGIRequest | None = ...,
+138	        scope: None = None,
+139	    ) -> WSGIResponse: ...
+140	    @t.overload
+141	    def get_response(
+142	        self,
+143	        environ: None = None,
+144	        scope: dict[str, t.Any] = ...,
+145	    ) -> SansIOResponse: ...
+146	    def get_response(
+147	        self,
+148	        environ: WSGIEnvironment | WSGIRequest | None = None,
+149	        scope: dict[str, t.Any] | None = None,
+150	    ) -> WSGIResponse | SansIOResponse:
+151	        """Get a response object.
+152	
+153	        :param environ: A WSGI environ dict or request object. If given, may be
+154	            used to customize the response based on the request.
+155	        :param scope: An ASGI scope dict. If given, may be used to customize the
+156	            response based on the request.
+157	        :return: A WSGI :class:`werkzeug.wrappers.Response` if called without
+158	            arguments or with ``environ``. A sans-IO
+159	            :class:`werkzeug.sansio.Response` for ASGI if called with
+160	            ``scope``.
+161	        """
+162	        from .wrappers.response import Response
+163	
+164	        if self.response is not None:
+165	            return self.response
+166	        if environ is not None:
+167	            environ = _get_environ(environ)
+168	        headers = self.get_headers(environ, scope)
+169	        return Response(self.get_body(environ, scope), self.code, headers)
+170	
+171	    def __call__(
+172	        self, environ: WSGIEnvironment, start_response: StartResponse
+173	    ) -> t.Iterable[bytes]:
+174	        """Call the exception as WSGI application.
+175	
+176	        :param environ: the WSGI environment.
+177	        :param start_response: the response callable provided by the WSGI
+178	                               server.
+179	        """
+180	        response = self.get_response(environ)
+181	        return response(environ, start_response)
+182	
+183	    def __str__(self) -> str:
+184	        code = self.code if self.code is not None else "???"
+185	        return f"{code} {self.name}: {self.description}"
+186	
+187	    def __repr__(self) -> str:
+188	        code = self.code if self.code is not None else "???"
+189	        return f"<{type(self).__name__} '{code}: {self.name}'>"
+190	
+191	
+192	class BadRequest(HTTPException):
+```
+
+**`src/werkzeug/datastructures/accept.py`** — __getitem__(method), _value_matches(calls), __getitem__(calls), calls(calls), best_match(method), +22 more
+
+```python
+52	
+53	    """
+54	
+55	    def __init__(
+56	        self, values: Accept | cabc.Iterable[tuple[str, float]] | None = ()
+57	    ) -> None:
+58	        if values is None:
+59	            super().__init__()
+60	            self.provided = False
+61	        elif isinstance(values, Accept):
+62	            self.provided = values.provided
+63	            super().__init__(values)
+64	        else:
+65	            self.provided = True
+66	            values = sorted(
+67	                values, key=lambda x: (self._specificity(x[0]), x[1]), reverse=True
+68	            )
+69	            super().__init__(values)
+70	
+71	    def _specificity(self, value: str) -> tuple[bool, ...]:
+72	        """Returns a tuple describing the value's specificity."""
+73	        return (value != "*",)
+74	
+75	    def _value_matches(self, value: str, item: str) -> bool:
+76	        """Check if a value matches a given accept item."""
+77	        return item == "*" or item.lower() == value.lower()
+78	
+79	    @t.overload
+80	    def __getitem__(self, key: str) -> float: ...
+81	    @t.overload
+82	    def __getitem__(self, key: t.SupportsIndex) -> tuple[str, float]: ...
+83	    @t.overload
+84	    def __getitem__(self, key: slice) -> list[tuple[str, float]]: ...
+85	    def __getitem__(
+86	        self, key: str | t.SupportsIndex | slice
+87	    ) -> float | tuple[str, float] | list[tuple[str, float]]:
+88	        """Besides index lookup (getting item n) you can also pass it a string
+89	        to get the quality for the item.  If the item is not in the list, the
+90	        returned quality is ``0``.
+91	        """
+92	        if isinstance(key, str):
+93	            return self.quality(key)
+94	        return list.__getitem__(self, key)
+95	
+96	    def quality(self, key: str) -> float:
+97	        """Returns the quality of the key.
+98	
+99	        .. versionadded:: 0.6
+100	           In previous versions you had to use the item-lookup syntax
+101	           (eg: ``obj[key]`` instead of ``obj.quality(key)``)
+102	        """
+103	        for item, quality in self:
+104	            if self._value_matches(key, item):
+105	                return quality
+106	        return 0
+107	
+108	    def __contains__(self, value: str) -> bool:  # type: ignore[override]
+109	        for item, _quality in self:
+110	            if self._value_matches(value, item):
+111	                return True
+112	        return False
+113	
+114	    def __repr__(self) -> str:
+115	        pairs_str = ", ".join(f"({x!r}, {y})" for x, y in self)
+116	        return f"{type(self).__name__}([{pairs_str}])"
+117	
+118	    def index(self, key: str | tuple[str, float]) -> int:  # type: ignore[override]
+119	        """Get the position of an entry or raise :exc:`ValueError`.
+120	
+121	        :param key: The key to be looked up.
+122	
+123	        .. versionchanged:: 0.5
+124	           This used to raise :exc:`IndexError`, which was inconsistent
+125	           with the list API.
+126	        """
+127	        if isinstance(key, str):
+128	            for idx, (item, _quality) in enumerate(self):
+129	                if self._value_matches(key, item):
+130	                    return idx
+131	            raise ValueError(key)
+132	        return list.index(self, key)
+133	
+134	    def find(self, key: str | tuple[str, float]) -> int:
+135	        """Get the position of an entry or return -1.
+136	
+137	        :param key: The key to be looked up.
+138	        """
+139	        try:
+140	            return self.index(key)
+141	        except ValueError:
+142	            return -1
+143	
+144	    def values(self) -> cabc.Iterator[str]:
+145	        """Iterate over all values."""
+146	        for item in self:
+147	            yield item[0]
+148	
+149	    @classmethod
+150	    def from_header(cls, value: str | None) -> te.Self:
+151	        """Parse an ``Accept`` header value and create an instance of this class.
+152	
+153	        .. versionadded:: 3.2
+154	        """
+155	        if not value:
+156	            return cls(None)
+157	
+158	        result = []
+159	
+160	        for item in parse_list_header(value):
+161	            item, options = parse_options_header(item)
+162	
+163	            if "q" in options:
+164	                # pop q, remaining options are reconstructed
+165	                q_str = options.pop("q").strip()
+166	
+167	                if _q_value_re.fullmatch(q_str) is None:
+168	                    # ignore an invalid q
+169	                    continue
+170	
+171	                q = float(q_str)
+172	
+173	                if q < 0 or q > 1:
+174	                    # ignore an invalid q
+175	                    continue
+176	            else:
+177	                q = 1
+178	
+179	            if options:
+180	                # reconstruct the media type with any options
+181	                item = dump_options_header(item, options)
+182	
+183	            result.append((item, q))
+184	
+185	        return cls(result)
+186	
+187	    def to_header(self) -> str:
+188	        """Convert to an ``Accept`` header value."""
+189	        result = []
+190	        for value, quality in self:
+191	            if quality != 1:
+192	                value = f"{value};q={quality}"
+193	            result.append(value)
+194	        return ",".join(result)
+195	
+196	    def __str__(self) -> str:
+197	        return self.to_header()
+198	
+199	    def _best_single_match(self, match: str) -> tuple[str, float] | None:
+200	        for client_item, quality in self:
+201	            if self._value_matches(match, client_item):
+202	                # self is sorted by specificity descending, we can exit
+203	                return client_item, quality
+204	        return None
+205	
+206	    @t.overload
+207	    def best_match(self, matches: cabc.Iterable[str]) -> str | None: ...
+208	    @t.overload
+209	    def best_match(self, matches: cabc.Iterable[str], default: str = ...) -> str: ...
+210	    def best_match(
+211	        self, matches: cabc.Iterable[str], default: str | None = None
+212	    ) -> str | None:
+213	        """Returns the best match from a list of possible matches based
+214	        on the specificity and quality of the client. If two items have the
+215	        same quality and specificity, the one is returned that comes first.
+216	
+217	        :param matches: a list of matches to check for
+218	        :param default: the value that is returned if none match
+219	        """
+220	        result = default
+221	        best_quality: float = -1
+222	        best_specificity: tuple[float, ...] = (-1,)
+223	        for server_item in matches:
+224	            match = self._best_single_match(server_item)
+225	            if not match:
+226	                continue
+227	            client_item, quality = match
+228	            specificity = self._specificity(client_item)
+229	            if quality <= 0 or quality < best_quality:
+230	                continue
+231	            # better quality or same quality but more specific => better match
+232	            if quality > best_quality or specificity > best_specificity:
+233	                result = server_item
+234	                best_quality = quality
+235	                best_specificity = specificity
+236	        return result
+237	
+238	    @property
+239	    def best(self) -> str | None:
+240	        """The best match as value."""
+241	        if self:
+242	            return self[0][0]
+243	
+244	        return None
+245	
+246	
+247	_mime_split_re = re.compile(r"/|(?:\s*;\s*)")
+```
+
+**`src/werkzeug/datastructures/headers.py`** — calls(calls), __getitem__(method), __init__(method), Headers(references), references(references), +1 more
+
+```python
+58	       was an API that does not support the changes to the encoding model.
+59	    """
+60	
+61	    def __init__(
+62	        self,
+63	        defaults: (
+64	            Headers
+65	            | MultiDict[str, t.Any]
+66	            | cabc.Mapping[str, t.Any | list[t.Any] | tuple[t.Any, ...] | set[t.Any]]
+67	            | cabc.Iterable[tuple[str, t.Any]]
+68	            | None
+69	        ) = None,
+70	    ) -> None:
+71	        self._list: list[tuple[str, str]] = []
+72	
+73	        if defaults is not None:
+74	            self.extend(defaults)
+75	
+76	    @t.overload
+77	    def __getitem__(self, key: str) -> str: ...
+78	    @t.overload
+79	    def __getitem__(self, key: int) -> tuple[str, str]: ...
+80	    @t.overload
+81	    def __getitem__(self, key: slice) -> te.Self: ...
+82	    def __getitem__(self, key: str | int | slice) -> str | tuple[str, str] | te.Self:
+83	        if isinstance(key, str):
+84	            return self._get_key(key)
+85	
+86	        if isinstance(key, int):
+87	            return self._list[key]
+88	
+89	        return self.__class__(self._list[key])
+90	
+91	    def _get_key(self, key: str) -> str:
+92	        ikey = key.lower()
+```
+
+
+> Some file sections were trimmed for size. For a specific symbol you still need, run another `spannercg_explore` (or `spannercg_node`) with its exact name — line-numbered source, cheaper and more complete than Read.
+</spannercg_context>

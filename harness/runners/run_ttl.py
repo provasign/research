@@ -174,6 +174,7 @@ def main():
     ap.add_argument("--native-arm", default="native")
     ap.add_argument("--prism-arm", default="prism_init")
     ap.add_argument("--ttls", default="1h,5m")
+    ap.add_argument("--arms", default="", help="comma list overriding --native-arm/--prism-arm (e.g. native,prism_init,prism_cli)")
     ap.add_argument("--order-seed", default="ttl-2026-10-17")
     ap.add_argument("--limit", type=int, default=0, help="run only the first N tasks (probe)")
     ap.add_argument("--baseline", default="",
@@ -202,7 +203,7 @@ def main():
 
     out = Path(a.out_dir); out.mkdir(parents=True, exist_ok=True)
     results_path, log_path = out / "results.json", out / "run.log"
-    arms, ttls = [a.native_arm, a.prism_arm], a.ttls.split(",")
+    arms, ttls = ([x for x in a.arms.split(",") if x] or [a.native_arm, a.prism_arm]), a.ttls.split(",")
 
     def log(msg):
         line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}"

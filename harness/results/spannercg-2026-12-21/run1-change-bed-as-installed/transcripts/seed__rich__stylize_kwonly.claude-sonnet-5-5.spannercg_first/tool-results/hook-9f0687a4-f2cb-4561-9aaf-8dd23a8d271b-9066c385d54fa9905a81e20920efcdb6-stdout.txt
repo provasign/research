@@ -1,0 +1,439 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG (.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with the symbols you are about to change or a natural-language question: one call returns their verbatim line-numbered source, the call paths between them and their blast-radius dependents. Treat returned source as already read; reach for grep or Read only for what the response omitted.
+
+ISSUE:
+Make the offsets of `Text.stylize(style, start=0, end=None)` (rich/text.py) keyword-only: `stylize(style, *, start=0, end=None)`, so `text.stylize("bold", 0, 5)` must be written `text.stylize("bold", start=0, end=5)`. Leave `stylize_before` unchanged. Update every caller that passes `start` or `end` positionally.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 104 symbols across 5 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `Confirm` (rich/prompt.py:340) — 5 callers; tests: `tests/test_prompt.py`
+- `stylize_before` (rich/text.py:483) — 3 callers in `rich/syntax.py`, `rich/panel.py`; tests: `tests/test_text.py`
+- `read` (rich/theme.py:60) — 1 caller; tests: `tests/test_theme.py`
+- `Text` (rich/text.py:118) — 301 callers in `rich/__main__.py`, `rich/_inspect.py`, `rich/_log_render.py`, `rich/abc.py` +27 more; tests: `benchmarks/benchmarks.py`, `examples/attrs.py`, `examples/layout.py`, `examples/listdir.py` +23
+- `span` (rich/measure.py:20) — 1 caller; tests: `tests/test_measure.py`
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`rich/text.py`** — calls(calls), Style(references), Text(references), stylize_before(method), Span(references), apply_meta(method), +5 more
+
+```python
+480	                return
+481	            self._spans.append(Span(start, min(length, end), style))
+482	
+483	    def stylize_before(
+484	        self,
+485	        style: Union[str, Style],
+486	        start: int = 0,
+487	        end: Optional[int] = None,
+488	    ) -> None:
+489	        """Apply a style to the text, or a portion of the text. Styles will be applied before other styles already present.
+490	
+491	        Args:
+492	            style (Union[str, Style]): Style instance or style definition to apply.
+493	            start (int): Start offset (negative indexing is supported). Defaults to 0.
+494	            end (Optional[int], optional): End offset (negative indexing is supported), or None for end of text. Defaults to None.
+495	        """
+496	        if style:
+497	            length = len(self)
+498	            if start < 0:
+499	                start = length + start
+500	            if end is None:
+501	                end = length
+502	            if end < 0:
+503	                end = length + end
+504	            if start >= length or end <= start:
+505	                # Span not in text or not valid
+506	                return
+507	            self._spans.insert(0, Span(start, min(length, end), style))
+508	
+509	    def apply_meta(
+510	        self, meta: Dict[str, Any], start: int = 0, end: Optional[int] = None
+511	    ) -> None:
+512	        """Apply metadata to the text, or a portion of the text.
+513	
+514	        Args:
+515	            meta (Dict[str, Any]): A dict of meta information.
+516	            start (int): Start offset (negative indexing is supported). Defaults to 0.
+517	            end (Optional[int], optional): End offset (negative indexing is supported), or None for end of text. Defaults to None.
+518	
+519	        """
+520	        style = Style.from_meta(meta)
+521	        self.stylize(style, start=start, end=end)
+522	
+523	    def on(self, meta: Optional[Dict[str, Any]] = None, **handlers: Any) -> "Text":
+524	        """Apply event handlers (used by Textual project).
+525	
+526	        Example:
+527	            >>> from rich.text import Text
+528	            >>> text = Text("hello world")
+529	            >>> text.on(click="view.toggle('world')")
+530	
+531	        Args:
+532	            meta (Dict[str, Any]): Mapping of meta information.
+533	            **handlers: Keyword args are prefixed with "@" to defined handlers.
+534	
+535	        Returns:
+536	            Text: Self is returned to method may be chained.
+537	        """
+538	        meta = {} if meta is None else meta
+539	        meta.update({f"@{key}": value for key, value in handlers.items()})
+540	        self.stylize(Style.from_meta(meta))
+541	        return self
+542	
+543	    def remove_suffix(self, suffix: str) -> None:
+544	        """Remove a suffix if it exists.
+545	
+546	        Args:
+547	            suffix (str): Suffix to remove.
+548	        """
+549	        if self.plain.endswith(suffix):
+550	            self.right_crop(len(suffix))
+551	
+552	    def get_style_at_offset(self, console: "Console", offset: int) -> Style:
+553	        """Get the style of a character at give offset.
+554	
+555	        Args:
+556	            console (~Console): Console where text will be rendered.
+557	            offset (int): Offset in to text (negative indexing supported)
+558	
+559	        Returns:
+560	            Style: A Style instance.
+561	        """
+562	        # TODO: This is a little inefficient, it is only used by full justify
+563	        if offset < 0:
+564	            offset = len(self) + offset
+565	        get_style = console.get_style
+566	        style = get_style(self.style).copy()
+567	        for start, end, span_style in self._spans:
+568	            if end > offset >= start:
+569	                style += get_style(span_style, default="")
+570	        return style
+571	
+572	    def extend_style(self, spaces: int) -> None:
+573	        """Extend the Text given number of spaces where the spaces have the same style as the last character.
+```
+
+**`rich/prompt.py`** — imports(imports), Text(references), Text(imports), DefaultType(variable), InvalidResponse(class), extends(extends), +9 more
+
+```python
+1	from typing import Any, Generic, List, Optional, TextIO, TypeVar, Union, overload
+2	
+3	from . import get_console
+4	from .console import Console
+5	from .text import Text, TextType
+6	
+7	PromptType = TypeVar("PromptType")
+8	DefaultType = TypeVar("DefaultType")
+9	
+10	
+11	class PromptError(Exception):
+12	    """Exception base class for prompt related errors."""
+13	
+14	
+15	class InvalidResponse(PromptError):
+16	    """Exception to indicate a response was invalid. Raise this within process_response() to indicate an error
+17	    and provide an error message.
+18	
+19	    Args:
+20	        message (Union[str, Text]): Error message.
+21	    """
+22	
+23	    def __init__(self, message: TextType) -> None:
+24	        self.message = message
+25	
+26	    def __rich__(self) -> TextType:
+27	        return self.message
+28	
+29	
+30	class PromptBase(Generic[PromptType]):
+31	    """Ask the user for input until a valid response is received. This is the base class, see one of
+32	    the concrete classes for examples.
+33	
+
+... (gap) ...
+
+337	    validate_error_message = "[prompt.invalid]Please enter a number"
+338	
+339	
+340	class Confirm(PromptBase[bool]):
+341	    """A yes / no confirmation prompt.
+342	
+343	    Example:
+344	        >>> if Confirm.ask("Continue"):
+345	                run_job()
+346	
+347	    """
+348	
+349	    response_type = bool
+350	    validate_error_message = "[prompt.invalid]Please enter Y or N"
+351	    choices: List[str] = ["y", "n"]
+352	
+353	    def render_default(self, default: DefaultType) -> Text:
+354	        """Render the default as (y) or (n) rather than True/False."""
+355	        yes, no = self.choices
+356	        return Text(f"({yes})" if default else f"({no})", style="prompt.default")
+357	
+358	    def process_response(self, value: str) -> bool:
+359	        """Convert choices to a bool."""
+360	        value = value.strip().lower()
+361	        if value not in self.choices:
+362	            raise InvalidResponse(self.validate_error_message)
+363	        return value == self.choices[0]
+364	
+365	
+366	if __name__ == "__main__":  # pragma: no cover
+```
+
+**`rich/theme.py`** — read(method), Theme(class), from_file(method), __init__(method), config(method), push_theme(method), +1 more
+
+```python
+1	from typing import IO, Dict, List, Mapping, Optional
+2	
+3	from .default_styles import DEFAULT_STYLES
+4	from .style import Style, StyleType
+5	
+6	
+7	class Theme:
+8	    """A container for style information, used by :class:`~rich.console.Console`.
+9	
+10	    Args:
+11	        styles (Dict[str, Style], optional): A mapping of style names on to styles. Defaults to None for a theme with no styles.
+12	        inherit (bool, optional): Inherit default styles. Defaults to True.
+13	    """
+14	
+15	    styles: Dict[str, Style]
+16	
+17	    def __init__(
+18	        self, styles: Optional[Mapping[str, StyleType]] = None, inherit: bool = True
+19	    ):
+20	        self.styles = DEFAULT_STYLES.copy() if inherit else {}
+21	        if styles is not None:
+22	            self.styles.update(
+23	                {
+24	                    name: style if isinstance(style, Style) else Style.parse(style)
+25	                    for name, style in styles.items()
+26	                }
+27	            )
+28	
+29	    @property
+30	    def config(self) -> str:
+31	        """Get contents of a config file for this theme."""
+32	        config = "[styles]\n" + "\n".join(
+33	            f"{name} = {style}" for name, style in sorted(self.styles.items())
+34	        )
+35	        return config
+36	
+37	    @classmethod
+38	    def from_file(
+39	        cls, config_file: IO[str], source: Optional[str] = None, inherit: bool = True
+40	    ) -> "Theme":
+41	        """Load a theme from a text mode file.
+42	
+43	        Args:
+44	            config_file (IO[str]): An open conf file.
+45	            source (str, optional): The filename of the open file. Defaults to None.
+46	            inherit (bool, optional): Inherit default styles. Defaults to True.
+47	
+48	        Returns:
+49	            Theme: A New theme instance.
+50	        """
+51	        import configparser
+52	
+53	        config = configparser.ConfigParser()
+54	        config.read_file(config_file, source=source)
+55	        styles = {name: Style.parse(value) for name, value in config.items("styles")}
+56	        theme = Theme(styles, inherit=inherit)
+57	        return theme
+58	
+59	    @classmethod
+60	    def read(
+61	        cls, path: str, inherit: bool = True, encoding: Optional[str] = None
+62	    ) -> "Theme":
+63	        """Read a theme from a path.
+64	
+65	        Args:
+66	            path (str): Path to a config file readable by Python configparser module.
+67	            inherit (bool, optional): Inherit default styles. Defaults to True.
+68	            encoding (str, optional): Encoding of the config file. Defaults to None.
+69	
+70	        Returns:
+71	            Theme: A new theme instance.
+72	        """
+73	        with open(path, encoding=encoding) as config_file:
+74	            return cls.from_file(config_file, source=path, inherit=inherit)
+75	
+76	
+77	class ThemeStackError(Exception):
+78	    """Base exception for errors related to the theme stack."""
+79	
+80	
+81	class ThemeStack:
+82	    """A stack of themes.
+83	
+84	    Args:
+85	        theme (Theme): A theme instance
+86	    """
+87	
+88	    def __init__(self, theme: Theme) -> None:
+89	        self._entries: List[Dict[str, Style]] = [theme.styles]
+90	        self.get = self._entries[-1].get
+91	
+92	    def push_theme(self, theme: Theme, inherit: bool = True) -> None:
+93	        """Push a theme on the top of the stack.
+94	
+95	        Args:
+96	            theme (Theme): A Theme instance.
+97	            inherit (boolean, optional): Inherit styles from current top of stack.
+98	        """
+99	        styles: Dict[str, Style]
+100	        styles = (
+101	            {**self._entries[-1], **theme.styles} if inherit else theme.styles.copy()
+102	        )
+103	        self._entries.append(styles)
+104	        self.get = self._entries[-1].get
+105	
+106	    def pop_theme(self) -> None:
+107	        """Pop (and discard) the top-most theme."""
+108	        if len(self._entries) == 1:
+109	            raise ThemeStackError("Unable to pop base theme")
+110	        self._entries.pop()
+111	        self.get = self._entries[-1].get
+112	
+113	
+114	if __name__ == "__main__":  # pragma: no cover
+115	    theme = Theme()
+116	    print(theme.config)
+```
+
+**`rich/_null_file.py`** — read(method), NullFile(class), readable(method), writelines(method), write(method), __exit__(method), +15 more
+
+```python
+1	from types import TracebackType
+2	from typing import IO, Iterable, Iterator, List, Optional, Type
+3	
+4	
+5	class NullFile(IO[str]):
+6	    def close(self) -> None:
+7	        pass
+8	
+9	    def isatty(self) -> bool:
+10	        return False
+11	
+12	    def read(self, __n: int = 1) -> str:
+13	        return ""
+14	
+15	    def readable(self) -> bool:
+16	        return False
+17	
+18	    def readline(self, __limit: int = 1) -> str:
+19	        return ""
+20	
+21	    def readlines(self, __hint: int = 1) -> List[str]:
+22	        return []
+23	
+24	    def seek(self, __offset: int, __whence: int = 1) -> int:
+25	        return 0
+26	
+27	    def seekable(self) -> bool:
+28	        return False
+29	
+30	    def tell(self) -> int:
+31	        return 0
+32	
+33	    def truncate(self, __size: Optional[int] = 1) -> int:
+34	        return 0
+35	
+36	    def writable(self) -> bool:
+37	        return False
+38	
+39	    def writelines(self, __lines: Iterable[str]) -> None:
+40	        pass
+41	
+42	    def __next__(self) -> str:
+43	        return ""
+44	
+45	    def __iter__(self) -> Iterator[str]:
+46	        return iter([""])
+47	
+48	    def __enter__(self) -> IO[str]:
+49	        return self
+50	
+51	    def __exit__(
+52	        self,
+53	        __t: Optional[Type[BaseException]],
+54	        __value: Optional[BaseException],
+55	        __traceback: Optional[TracebackType],
+56	    ) -> None:
+57	        pass
+58	
+59	    def write(self, text: str) -> int:
+60	        return 0
+61	
+62	    def flush(self) -> None:
+63	        pass
+64	
+65	    def fileno(self) -> int:
+66	        return -1
+67	
+68	
+69	NULL_FILE = NullFile()
+```
+
+**`rich/progress.py`** — advance(calls), references(references), _Reader(class), __init__(method), __enter__(method), _Reader(references), +22 more
+
+```python
+179	        )
+180	
+181	
+182	class _Reader(RawIOBase, BinaryIO):
+183	    """A reader that tracks progress while it's being read from."""
+184	
+185	    def __init__(
+186	        self,
+187	        handle: BinaryIO,
+188	        progress: "Progress",
+189	        task: TaskID,
+190	        close_handle: bool = True,
+191	    ) -> None:
+192	        self.handle = handle
+193	        self.progress = progress
+194	        self.task = task
+195	        self.close_handle = close_handle
+196	        self._closed = False
+197	
+198	    def __enter__(self) -> "_Reader":
+199	        self.handle.__enter__()
+200	        return self
+201	
+202	    def __exit__(
+203	        self,
+204	        exc_type: Optional[Type[BaseException]],
+205	        exc_val: Optional[BaseException],
+206	        exc_tb: Optional[TracebackType],
+207	    ) -> None:
+208	        self.close()
+209	
+210	    def __iter__(self) -> BinaryIO:
+211	        return self
+212	
+213	    def __next__(self) -> bytes:
+214	        line = next(self.handle)
+215	        self.progress.advance(self.task, advance=len(line))
+216	        return line
+217	
+218	    @property
+219	    def closed(self) -> bool:
+220	        return self._closed
+221	
+222	    def fileno(self) -> int:
+223	        return self.handle.fileno()
+224	
+225	    def isatty(self) ->
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

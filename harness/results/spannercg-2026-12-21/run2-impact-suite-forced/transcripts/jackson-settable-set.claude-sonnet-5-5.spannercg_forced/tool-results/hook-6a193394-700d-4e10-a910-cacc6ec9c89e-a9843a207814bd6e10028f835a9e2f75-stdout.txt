@@ -1,0 +1,446 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The SettableBeanProperty.set method signature is changing. List every site in the production source tree that must change as a result (the declaration, every override/implementation, and every call site).**
+
+Found 50 symbols across 2 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `Answer` (src/test/java/com/fasterxml/jackson/databind/objectid/ObjectIdWithCreator1261Test.java:16) — 2 callers; tests: `src/test/java/com/fasterxml/jackson/databind/objectid/ObjectIdWithCreator1261Test.java`
+- `Product` (src/test/java/com/fasterxml/jackson/databind/deser/jdk/ArrayDeserializationTest.java:127) — 1 caller; tests: `src/test/java/com/fasterxml/jackson/databind/deser/jdk/ArrayDeserializationTest.java`
+- `Location` (src/test/java/com/fasterxml/jackson/databind/introspect/POJOPropertiesCollectorTest.java:149) — 5 callers; tests: `src/test/java/com/fasterxml/jackson/databind/introspect/POJOPropertiesCollectorTest.java`
+- `Location` (src/test/java/com/fasterxml/jackson/databind/struct/TestUnwrapped.java:32) — 8 callers; tests: `src/test/java/com/fasterxml/jackson/databind/struct/TestUnwrapped.java`
+- `Location` (src/test/java/com/fasterxml/jackson/databind/struct/TestUnwrappedWithPrefix.java:39) — 4 callers; tests: `src/test/java/com/fasterxml/jackson/databind/struct/TestUnwrappedWithPrefix.java`
+
+**Relationships**
+
+**implements:**
+- Location → Tag
+- LocationDeserializer → NullValueProvider
+- JsonDeserializer → NullValueProvider
+- CustomNonDeserArrayDeserializer → NullValueProvider
+
+**references:**
+- Answer → Parent
+- createInitialAnswer → Answer
+- testObjectIds1261 → Answer
+- Answer → Parent
+- ObjectIdWithCreator1261Test → DatabindTestUtil
+- Parent → Child
+- Child → Parent
+- createInitialAnswer → Child
+- createInitialAnswer → Parent
+- testObjectIds1261 → JsonNode
+- ... and 124 more
+
+**instantiates:**
+- createInitialAnswer → Answer
+- createInitialAnswer → Child
+- createInitialAnswer → Parent
+- FoodOrgLocation → Location
+- Unwrapping → Location
+- Unwrapping → Location
+- PrefixUnwrap → Location
+- deserialize → Location
+- Bean359 → Source
+- testBooleanArray → NonEmptyBooleanArray
+- ... and 1 more
+
+**extends:**
+- ObjectIdWithCreator1261Test → DatabindTestUtil
+- ParsingContextExtTypeId2747Test → DatabindTestUtil
+- LocationDeserializer → JsonDeserializer
+- JsonIncludeArrayTest → DatabindTestUtil
+- POJOPropertiesCollectorTest → DatabindTestUtil
+- TestUnwrappedWithPrefix → DatabindTestUtil
+- TestUnwrapped → DatabindTestUtil
+- CustomNonDeserArrayDeserializer → JsonDeserializer
+
+**calls:**
+- testObjectIds1261 → equals
+- testObjectIds1261 → jsonMapperBuilder
+- testObjectIds1261 → readTree
+- testObjectIds1261 → build
+- testObjectIds1261 → readValue
+- testObjectIds1261 → enable
+- testObjectIds1261 → createInitialAnswer
+- testObjectIds1261 → enable
+- testObjectIds1261 → writeValueAsString
+- deserialize → getCurrentLocationAsString
+- ... and 65 more
+
+**overrides:**
+- deserialize → deserialize
+- deserialize → deserialize
+
+**imports:**
+- com.fasterxml.jackson.databind.tofix → DatabindTestUtil
+- com.fasterxml.jackson.databind.tofix → JacksonTestFailureExpected
+- com.fasterxml.jackson.databind.tofix → JsonDeserialize
+- com.fasterxml.jackson.databind.tofix → com.fasterxml.jackson.databind
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/test/java/com/fasterxml/jackson/databind/struct/TestUnwrappedWithPrefix.java`** — Location(class), Location(method), TestUnwrappedWithPrefix(class), Unwrapping(method), PrefixUnwrap(method), PrefixUnwrap(class), Unwrapping(class), ConfigAlternate(class), DeepUnwrapping(class), ConfigGeneral(class), +14 more
+
+```java
+1	package com.fasterxml.jackson.databind.struct;
+2	
+3	import org.junit.jupiter.api.Test;
+4	
+5	import com.fasterxml.jackson.annotation.JsonUnwrapped;
+6	import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+7	import com.fasterxml.jackson.databind.MapperFeature;
+8	import com.fasterxml.jackson.databind.ObjectMapper;
+9	import com.fasterxml.jackson.databind.json.JsonMapper;
+10	import com.fasterxml.jackson.databind.testutil.DatabindTestUtil;
+11	
+12	import static org.junit.jupiter.api.Assertions.*;
+13	
+14	public class TestUnwrappedWithPrefix extends DatabindTestUtil
+15	{
+16	    static class Unwrapping {
+17	        public String name;
+18	        @JsonUnwrapped
+19	        public Location location;
+20	
+21	        public Unwrapping() { }
+22	        public Unwrapping(String str, int x, int y) {
+23	            name = str;
+24	            location = new Location(x, y);
+25	        }
+26	    }
+27	
+28	    static class DeepUnwrapping
+29	    {
+30	        @JsonUnwrapped
+31	        public Unwrapping unwrapped;
+32	
+33	        public DeepUnwrapping() { }
+34	        public DeepUnwrapping(String str, int x, int y) {
+35	            unwrapped = new Unwrapping(str, x, y);
+36	        }
+37	    }
+38	
+39	    static class Location {
+40	        public int x;
+41	        public int y;
+42	
+43	        public Location() { }
+44	        public Location(int x, int y) {
+45	            this.x = x;
+46	            this.y = y;
+47	        }
+48	    }
+49	
+50	    // Class with unwrapping using prefixes
+51	    static class PrefixUnwrap
+52	    {
+53	        public String name;
+54	        @JsonUnwrapped(prefix="_")
+55	        public Location location;
+56	
+57	        public PrefixUnwrap() { }
+58	        public PrefixUnwrap(String str, int x, int y) {
+59	            name = str;
+60	            location = new Location(x, y);
+61	        }
+62	    }
+63	
+64	    static class DeepPrefixUnwrap
+65	    {
+66	        @JsonUnwrapped(prefix="u.")
+67	        public PrefixUnwrap unwrapped;
+68	
+69	        public DeepPrefixUnwrap() { }
+70	        public DeepPrefixUnwrap(String str, int x, int y) {
+71	            unwrapped = new PrefixUnwrap(str, x, y);
+72	        }
+73	    }
+74	
+75	    // Let's actually test hierarchic names with unwrapping bit more:
+76	    @JsonPropertyOrder({ "general", "misc" })
+77	    static class ConfigRoot
+78	    {
+79	        @JsonUnwrapped(prefix="general.")
+80	        public ConfigGeneral general = new ConfigGeneral();
+81	
+82	        @JsonUnwrapped(prefix="misc.")
+83	        public ConfigMisc misc = new ConfigMisc();
+84	
+85	        public ConfigRoot() { }
+86	        public ConfigRoot(String name, int value)
+87	        {
+88	            general = new ConfigGeneral(name);
+89	            misc.value = value;
+90	        }
+91	    }
+92	
+93	    static class ConfigAlternate
+94	    {
+95	        @JsonUnwrapped
+96	        public ConfigGeneral general = new ConfigGeneral();
+97	
+98	        @JsonUnwrapped(prefix="misc.")
+99	        public ConfigMisc misc = new ConfigMisc();
+100	
+101	        public int id;
+102	
+103	        public ConfigAlternate() { }
+104	        public ConfigAlternate(int id, String name, int value)
+105	        {
+106	            this.id = id;
+107	            general = new ConfigGeneral(name);
+108	            misc.value = value;
+109	        }
+110	    }
+111	
+112	    static class ConfigGeneral
+113	    {
+114	        @JsonUnwrapped(prefix="names.")
+115	        public ConfigNames names = new ConfigNames();
+116	
+117	        public ConfigGeneral() { }
+118	        public ConfigGeneral(String name) {
+119	            names.name = name;
+120	        }
+121	    }
+122	
+123	    static class ConfigNames {
+124	        public String name = "x";
+125	    }
+126	
+127	    static class ConfigMisc {
+128	        public int value;
+129	    }
+130	
+131	    // For [Issue#226]
+132	    static class Parent {
+133	        @JsonUnwrapped(prefix="c1.")
+134	        public Child c1;
+135	        @JsonUnwrapped(prefix="c2.")
+136	        public Child c2;
+137	      }
+138	
+139	    static class Child {
+140	        @JsonUnwrapped(prefix="sc2.")
+141	        public SubChild sc1;
+142	      }
+143	
+144	    static class SubChild {
+145	        public String value;
+146	    }
+147	
+148	    /*
+149	    /**********************************************************
+150	    /* Tests, serialization
+151	    /**********************************************************
+152	     */
+153	
+154	    private final ObjectMapper MAPPER = newJsonMapper();
+155	
+156	    @Test
+157	    public void testPrefixedUnwrappingSerialize() throws Exception
+158	    {
+159	        JsonMapper mapper = JsonMapper.builder().enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
+160	        assertEquals("{\"_x\":1,\"_y\":2,\"name\":\"Tatu\"}",
+161	                mapper.writeValueAsString(new PrefixUnwrap("Tatu", 1, 2)));
+162	    }
+163	
+164	    @Test
+165	    public void testDeepPrefixedUnwrappingSerialize() throws Exception
+166	    {
+167	        JsonMapper mapper = JsonMapper.builder().enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
+168	        String json = mapper.writeValueAsString(new DeepPrefixUnwrap("Bubba", 1, 1));
+169	        assertEquals("{\"u._x\":1,\"u._y\":1,\"u.name\":\"Bubba\"}", json);
+170	    }
+171	
+172	    @Test
+173	    public void testHierarchicConfigSerialize() throws Exception
+174	    {
+175	        String json = MAPPER.writeValueAsString(new ConfigRoot("Fred", 25));
+176	        assertEquals("{\"general.names.name\":\"Fred\",\"misc.value\":25}", json);
+177	    }
+178	
+179	    /*
+180	    /**********************************************************
+181	    /* Tests, deserialization
+182	    /**********************************************************
+183	     */
+184	
+185	    @Test
+186	    public void testPrefixedUnwrapping() throws Exception
+187	    {
+188	        PrefixUnwrap bean = MAPPER.readValue("{\"name\":\"Axel\",\"_x\":4,\"_y\":7}", PrefixUnwrap.class);
+189	        assertNotNull(bean);
+190	        assertEquals("Axel", bean.name);
+191	        assertNotNull(bean.location);
+192	        assertEquals(4, bean.location.x);
+193	        assertEquals(7, bean.location.y);
+194	    }
+195	
+196	    @Test
+197	    public void testDeepPrefixedUnwrappingDeserialize() throws Exception
+198	    {
+199	        DeepPrefixUnwrap bean = MAPPER.readValue("{\"u.name\":\"Bubba\",\"u._x\":2,\"u._y\":3}",
+200	                DeepPrefixUnwrap.class);
+201	        assertNotNull(bean.unwrapped);
+202	        assertNotNull(bean.unwrapped.location);
+203	        assertEquals(2, bean.unwrapped.location.x);
+204	        assertEquals(3, bean.unwrapped.location.y);
+205	        assertEquals("Bubba", bean.unwrapped.name);
+206	    }
+207	
+208	    @Test
+209	    public void testHierarchicConfigDeserialize() throws Exception
+210	    {
+211	        ConfigRoot root = MAPPER.readValue("{\"general.names.name\":\"Bob\",\"misc.value\":3}",
+212	                ConfigRoot.class);
+213	        assertNotNull(root.general);
+214	        assertNotNull(root.general.names);
+215	        assertNotNull(root.misc);
+216	        assertEquals(3, root.misc.value);
+217	        assertEquals("Bob", root.general.names.name);
+218	    }
+219	
+220	    /*
+221	    /**********************************************************
+222	    /* Tests, round-trip
+223	    /**********************************************************
+224	     */
+225	
+226	    @Test
+227	    public void testHierarchicConfigRoundTrip() throws Exception
+228	    {
+229	        ConfigAlternate input = new ConfigAlternate(123, "Joe", 42);
+230	        String json = MAPPER.writeValueAsString(input);
+231	
+232	        ConfigAlternate root = MAPPER.readValue(json, ConfigAlternate.class);
+233	        assertEquals(123, root.id);
+234	        assertNotNull(root.general);
+235	        assertNotNull(root.general.names);
+236	        assertNotNull(root.misc);
+237	        assertEquals("Joe", root.general.names.name);
+238	        assertEquals(42, root.misc.value);
+239	    }
+240	
+241	    @Test
+242	    public void testIssue226() throws Exception
+243	    {
+244	        Parent input = new Parent();
+245	        input.c1 = new Child();
+246	        input.c1.sc1 = new SubChild();
+247	        input.c1.sc1.value = "a";
+248	        input.c2 = new Child();
+249	        input.c2.sc1 = new SubChild();
+250	        input.c2.sc1.value = "b";
+251	
+252	        String json = MAPPER.writeValueAsString(input);
+253	
+254	        Parent output = MAPPER.readValue(json, Parent.class);
+255	        assertNotNull(output.c1);
+256	        assertNotNull(output.c2);
+257	
+258	        assertNotNull(output.c1.sc1);
+259	        assertNotNull(output.c2.sc1);
+260	
+261	        assertEquals("a", output.c1.sc1.value);
+262	        assertEquals("b", output.c2.sc1.value);
+263	    }
+264	}
+```
+
+**`src/test/java/com/fasterxml/jackson/databind/convert/ConvertingSerializerTest.java`** — Source(class), ConvertingSerializerTest(class), SourceToTargetConverter(class), Bean359(class), convert(method), PointWrapper(class), TargetSerializer(class), PointListWrapperArray(class), ConvertingBeanContainer(class), PointListWrapperMap(class), +15 more
+
+```java
+1	package com.fasterxml.jackson.databind.convert;
+2	
+3	import java.io.IOException;
+4	import java.util.*;
+5	import java.util.concurrent.atomic.AtomicReference;
+6	
+7	import org.junit.jupiter.api.Test;
+8	
+9	import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+10	import com.fasterxml.jackson.core.JsonGenerator;
+11	import com.fasterxml.jackson.databind.JsonSerializer;
+12	import com.fasterxml.jackson.databind.ObjectMapper;
+13	import com.fasterxml.jackson.databind.SerializerProvider;
+14	import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+15	import com.fasterxml.jackson.databind.util.StdConverter;
+16	
+17	import static org.junit.jupiter.api.Assertions.*;
+18	
+19	import static com.fasterxml.jackson.databind.testutil.DatabindTestUtil.*;
+20	
+21	public class ConvertingSerializerTest
+22	{
+23	    @JsonSerialize(converter=ConvertingBeanConverter.class)
+24	    static class ConvertingBean
+25	    {
+26	        public int x, y;
+27	
+28	        public ConvertingBean(int v1, int v2) {
+29	            x = v1;
+30	            y = v2;
+31	        }
+32	    }
+33	
+34	    static class Point
+35	    {
+36	        public int x, y;
+37	
+38	        public Point(int v1, int v2) {
+39	            x = v1;
+40	            y = v2;
+41	        }
+42	    }
+43	
+44	    static class ConvertingBeanContainer
+45	    {
+46	        public List<ConvertingBean> values;
+47	
+48	        public ConvertingBeanContainer(ConvertingBean... beans) {
+49	            values = Arrays.asList(beans);
+50	        }
+51	    }
+52	
+53	    static class ConvertingBeanConverter extends StdConverter<ConvertingBean, int[]>
+54	    {
+55	        @Override
+56	        public int[] convert(ConvertingBean value) {
+57	            return new int[] { value.x, value.y };
+58	        }
+59	    }
+60	
+61	    static class PointConverter extends StdConverter<Point, int[]>
+62	    {
+63	        @Override public int[] convert(Point value) {
+64	            return new int[] { value.x, value.y };
+65	        }
+66	    }
+67	
+68	    static class PointWrapper {
+69	        @JsonSerialize(converter=PointConverter.class)
+70	        public Point value;
+71	
+72	        public PointWrapper(int x, int y) {
+73	            value = new Point(x, y);
+74	        }
+75	    }
+76	
+77	    static class PointListWrapperArray {
+78	        @JsonSerialize(contentCon
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

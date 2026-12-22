@@ -1,0 +1,518 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Dynamic-dispatch links among your symbols**
+(synthesized — the indirect hops grep/Read would reconstruct; the `@file:line` is the wiring site)
+
+- Method → Method   [dynamic: interface → impl @mux.go:127]
+
+> Full source for these symbols is below — the call flow among them, followed by their bodies.
+**Exploration: 
+
+ISSUE:
+The method `Match` on the `chi.Routes` interface (chi.go) is ambiguous next to the other `Match` methods in the codebase. Rename `Routes.Match` to `MatchRoute`. The rename must cover the interface declaration, every type that implements it, and every call site, including tests and the middleware package. Other methods, functions or strings named `Match` (for example the header-pattern matching in the middleware package) are unrelated and must not be renamed. Behavior must not change: the project must still build and its tests must pass.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 22 symbols across 1 file.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `Route` (middleware/route_headers.go:48) — 1 caller; tests: `middleware/route_headers_test.go`
+- `Routes` (_examples/todos-resource/todos.go:12) — 1 caller in `_examples/todos-resource/main.go`; no tests found within 3 caller hops
+- `Routes` (chi.go:121) — 3 callers in `tree.go`; tested via callers: `mux_test.go`, `tree_test.go`
+- `Routes` (chi.go:123) — 1 caller in `tree.go`; tested via callers: `mux_test.go`, `tree_test.go`
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`tree.go`** — references(references), calls(calls), node(references), node(instantiates), addChild(calls), +27 more
+
+```go
+145		return mh
+146	}
+147	
+148	func (n *node) InsertRoute(method methodTyp, pattern string, handler http.Handler) *node {
+149		var parent *node
+150		search := pattern
+151	
+152		for {
+153			// Handle key exhaustion
+154			if len(search) == 0 {
+155				// Insert or update the node's leaf handler
+156				n.setEndpoint(method, handler, pattern)
+157				return n
+158			}
+159	
+160			// We're going to be searching for a wild node next,
+161			// in this case, we need to get the tail
+162			var label = search[0]
+163			var segTail byte
+164			var segEndIdx int
+165			var segTyp nodeTyp
+166			var segRexpat string
+167			if label == '{' || label == '*' {
+168				segTyp, _, segRexpat, segTail, _, segEndIdx = patNextSegment(search)
+169			}
+170	
+171			var prefix string
+172			if segTyp == ntRegexp {
+173				prefix = segRexpat
+174			}
+175	
+176			// Look for the edge to attach to
+177			parent = n
+178			n = n.getEdge(segTyp, label, segTail, prefix)
+179	
+180			// No edge, create one
+181			if n == nil {
+182				child := &node{label: label, tail: segTail, prefix: search}
+183				hn := parent.addChild(child, search)
+184				hn.setEndpoint(method, handler, pattern)
+185	
+186				return hn
+187			}
+188	
+189			// Found an edge to match the pattern
+190	
+191			if n.typ > ntStatic {
+192				// We found a param node, trim the param from the search path and continue.
+193				// This param/wild pattern segment would already be on the tree from a previous
+194				// call to addChild when creating a new node.
+195				search = search[segEndIdx:]
+196				continue
+197			}
+198	
+199			// Static nodes fall below here.
+200			// Determine longest prefix of the search key on match.
+201			commonPrefix := longestPrefix(search, n.prefix)
+202			if commonPrefix == len(n.prefix) {
+203				// the common prefix is as long as the current node's prefix we're attempting to insert.
+204				// keep the search going.
+205				search = search[commonPrefix:]
+206				continue
+207			}
+208	
+209			// Split the node
+210			child := &node{
+211				typ:    ntStatic,
+212				prefix: search[:commonPrefix],
+213			}
+214			parent.replaceChild(search[0], segTail, child)
+215	
+216			// Restore the existing node
+217			n.label = n.prefix[commonPrefix]
+218			n.prefix = n.prefix[commonPrefix:]
+219			child.addChild(n, n.prefix)
+220	
+221			// If the new key is a subset, set the method/handler on this node and finish.
+222			search = search[commonPrefix:]
+223			if len(search) == 0 {
+224				child.setEndpoint(method, handler, pattern)
+225				return child
+226			}
+227	
+228			// Create a new edge for the node
+229			subchild := &node{
+230				typ:    ntStatic,
+231				label:  search[0],
+232				prefix: search,
+233			}
+234			hn := child.addChild(subchild, search)
+235			hn.setEndpoint(method, handler, pattern)
+236			return hn
+237		}
+238	}
+239	
+240	// addChild appends the new `child` node to the tree using the `pattern` as the trie key.
+241	// For a URL router like chi's, we split the static, param, regexp and wildcard segments
+242	// into different nodes. In addition, addChild will recursively call itself until every
+243	// pattern segment is added to the url pattern tree as individual nodes, depending on type.
+244	func (n *node) addChild(child *node, prefix string) *node {
+245		search := prefix
+246	
+247		// handler leaf node added to the tree is the child.
+248		// this may be overridden later down the flow
+249		hn := child
+250	
+251		// Parse next segment
+252		segTyp, _, segRexpat, segTail, segStartIdx, segEndIdx := patNextSegment(search)
+253	
+254		// Add child depending on next up segment
+255		switch segTyp {
+256	
+257		case ntStatic:
+258			// Search prefix is all static (that is, has no params in path)
+259			// noop
+260	
+261		default:
+262			// Search prefix contains a param, regexp or wildcard
+263	
+264			if segTyp == ntRegexp {
+265				rex, err := regexp.Compile(segRexpat)
+266				if err != nil {
+267					panic(fmt.Sprintf("chi: invalid regexp pattern '%s' in route param", segRexpat))
+268				}
+269				child.prefix = segRexpat
+270				child.rex = rex
+271			}
+272	
+273			if segStartIdx == 0 {
+274				// Route starts with a param
+275				child.typ = segTyp
+276	
+277				if segTyp == ntCatchAll {
+278					segStartIdx = -1
+279				} else {
+280					segStartIdx = segEndIdx
+281				}
+282				if segStartIdx < 0 {
+283					segStartIdx = len(search)
+284				}
+285				child.tail = segTail // for params, we set the tail
+286	
+287				if segStartIdx != len(search) {
+288					// add static edge for the remaining part, split the end.
+289					// its not possible to have adjacent param nodes, so its certainly
+290					// going to be a static node next.
+291	
+292					search = search[segStartIdx:] // advance search position
+293	
+294					nn := &node{
+295						typ:    ntStatic,
+296						label:  search[0],
+297						prefix: search,
+298					}
+299					hn = child.addChild(nn, search)
+300				}
+301	
+302			} else if segStartIdx > 0 {
+303				// Route has some param
+304	
+305				// starts with a static segment
+306				child.typ = ntStatic
+307				child.prefix = search[:segStartIdx]
+308				child.rex = nil
+309	
+310				// add the param edge node
+311				search = search[segStartIdx:]
+312	
+313				nn := &node{
+314					typ:   segTyp,
+315					label: search[0],
+316					tail:  segTail,
+317				}
+318				hn = child.addChild(nn, search)
+319	
+320			}
+321		}
+322	
+323		n.children[child.typ] = append(n.children[child.typ], child)
+324		n.children[child.typ].Sort()
+325		return hn
+326	}
+327	
+328	func (n *node) replaceChild(label, tail byte, child *node) {
+329		for i := 0; i < len(n.children[child.typ]); i++ {
+330			if n.children[child.typ][i].label == label && n.children[child.typ][i].tail == tail {
+331				n.children[child.typ][i] = child
+332				n.children[child.typ][i].label = label
+333				n.children[child.typ][i].tail = tail
+334				return
+335			}
+336		}
+337		panic("chi: replacing missing child")
+338	}
+339	
+340	func (n *node) getEdge(ntyp nodeTyp, label, tail byte, prefix string) *node {
+341		nds := n.children[ntyp]
+342		for i := range nds {
+343			if nds[i].label == label && nds[i].tail == tail {
+344				if ntyp == ntRegexp && nds[i].prefix != prefix {
+345					continue
+346				}
+347				return nds[i]
+348			}
+349		}
+350		return nil
+351	}
+352	
+353	func (n *node) setEndpoint(method methodTyp, handler http.Handler, pattern string) {
+354		// Set the handler for the method type on the node
+355		if n.endpoints == nil {
+356			n.endpoints = make(endpoints)
+357		}
+358	
+359		paramKeys := patParamKeys(pattern)
+360	
+361		if method&mSTUB == mSTUB {
+362			n.endpoints.Value(mSTUB).handler = handler
+363		}
+364		if method&mALL == mALL {
+365			h := n.endpoints.Value(mALL)
+366			h.handler = handler
+367			h.pattern = pattern
+368			h.paramKeys = paramKeys
+369			for _, m := range methodMap {
+370				h := n.endpoints.Value(m)
+371				h.handler = handler
+372				h.pattern = pattern
+373				h.paramKeys = paramKeys
+374			}
+375		} else {
+376			h := n.endpoints.Value(method)
+377			h.handler = handler
+378			h.pattern = pattern
+379			h.paramKeys = paramKeys
+380		}
+381	}
+382	
+383	func (n *node) FindRoute(rctx *Context, method methodTyp, path string) (*node, endpoints, http.Handler) {
+384		// Reset the context routing pattern and params
+385		rctx.routePattern = ""
+386		rctx.routeParams.Keys = rctx.routeParams.Keys[:0]
+387		rctx.routeParams.Values = rctx.routeParams.Values[:0]
+388	
+389		// Find the routing handlers for the path
+390		rn := n.findRoute(rctx, method, path)
+391		if rn == nil {
+392			return nil, nil, nil
+393		}
+394	
+395		// Record the routing params in the request lifecycle
+396		rctx.URLParams.Keys = append(rctx.URLParams.Keys, rctx.routeParams.Keys...)
+397		rctx.URLParams.Values = append(rctx.URLParams.Values, rctx.routeParams.Values...)
+398	
+399		// Record the routing pattern in the request lifecycle
+400		if rn.endpoints[method].pattern != "" {
+401			rctx.routePattern = rn.endpoints[method].pattern
+402			rctx.RoutePatterns = append(rctx.RoutePatterns, rctx.routePattern)
+403		}
+404	
+405		return rn, rn.endpoints, rn.endpoints[method].handler
+406	}
+407	
+408	// Recursive edge traversal by checking all nodeTyp groups along the way.
+409	// It's like searching through a multi-dimensional radix trie.
+410	func (n *node) findRoute(rctx *Context, method methodTyp, path string) *node {
+411		nn := n
+412		search := path
+413	
+414		for t, nds := range nn.children {
+415			ntyp := nodeTyp(t)
+416			if len(nds) == 0 {
+417				continue
+418			}
+419	
+420			var xn *node
+421			xsearch := search
+422	
+423			var label byte
+424			if search != "" {
+425				label = search[0]
+426			}
+427	
+428			switch ntyp {
+429			case ntStatic:
+430				xn = nds.findEdge(label)
+431				if xn == nil || !strings.HasPrefix(xsearch, xn.prefix) {
+432					continue
+433				}
+434				xsearch = xsearch[len(xn.prefix):]
+435	
+436			case ntParam, ntRegexp:
+437				// short-circuit and return no matching route for empty param values
+438				if xsearch == "" {
+439					continue
+440				}
+441	
+442				// serially loop through each node grouped by the tail delimiter
+443				for _, xn = range nds {
+444					// label for param nodes is the delimiter byte
+445					p := strings.IndexByte(xsearch, xn.tail)
+446	
+447					if p < 0 {
+448						if xn.tail == '/' {
+449							p = len(xsearch)
+450						} else {
+451							continue
+452						}
+453					} else if ntyp == ntRegexp && p == 0 {
+454						continue
+455					}
+456	
+457					if ntyp == ntRegexp && xn.rex != nil {
+458						if !xn.rex.MatchString(xsearch[:p]) {
+459							continue
+460						}
+461					} else if strings.IndexByte(xsearch[:p], '/') != -1 {
+462						// avoid a match across path segments
+463						continue
+464					}
+465	
+466					prevlen := len(rctx.routeParams.Values)
+467					rctx.routeParams.Values = append(rctx.routeParams.Values, xsearch[:p])
+468					xsearch = xsearch[p:]
+469	
+470					if len(xsearch) == 0 {
+471						if xn.isLeaf() {
+472							h := xn.endpoints[method]
+473							if h != nil && h.handler != nil {
+474								rctx.routeParams.Keys = append(rctx.routeParams.Keys, h.paramKeys...)
+475								return xn
+476							}
+477	
+478							for endpoints := range xn.endpoints {
+479								if endpoints == mALL || endpoints == mSTUB {
+480									continue
+481								}
+482								if !slices.Contains(rctx.methodsAllowed, endpoints) {
+483									rctx.methodsAllowed = append(rctx.methodsAllowed, endpoints)
+484								}
+485							}
+486	
+487							// flag that the routing context found a route, but not a corresponding
+488							// supported method
+489							rctx.methodNotAllowed = true
+490						}
+491					}
+492	
+493					// recursively find the next node on this branch
+494					fin := xn.findRoute(rctx, method, xsearch)
+495					if fin != nil {
+496						return fin
+497					}
+498	
+499					// not found on this branch, reset vars
+500					rctx.routeParams.Values = rctx.routeParams.Values[:prevlen]
+501					xsearch = search
+502				}
+503	
+504				rctx.routeParams.Values = append(rctx.routeParams.Values, "")
+505	
+506			default:
+507				// catch-all nodes
+508				rctx.routeParams.Values = append(rctx.routeParams.Values, search)
+509				xn = nds[0]
+510				xsearch = ""
+511			}
+512	
+513			if xn == nil {
+514				continue
+515			}
+516	
+517			// did we find it yet?
+518			if len(xsearch) == 0 {
+519				if xn.isLeaf() {
+520					h := xn.endpoints[method]
+521					if h != nil && h.handler != nil {
+522						rctx.routeParams.Keys = append(rctx.routeParams.Keys, h.paramKeys...)
+523						return xn
+524					}
+525	
+526					for endpoints := range xn.endpoints {
+527						if endpoints == mALL || endpoints == mSTUB {
+528							continue
+529						}
+530						if !slices.Contains(rctx.methodsAllowed, endpoints) {
+531							rctx.methodsAllowed = append(rctx.methodsAllowed, endpoints)
+532						}
+533					}
+534	
+535					// flag that the routing context found a route, but not a corresponding
+536					// supported method
+537					rctx.methodNotAllowed = true
+538				}
+539			}
+540	
+541			// recursively find the next node..
+542			fin := xn.findRoute(rctx, method, xsearch)
+543			if fin != nil {
+544				return fin
+545			}
+546	
+547			// Did not find final handler, let's remove the param here if it was set
+548			if xn.typ > ntStatic {
+549				if len(rctx.routeParams.Values) > 0 {
+550					rctx.routeParams.Values = rctx.routeParams.Values[:len(rctx.routeParams.Values)-1]
+551				}
+552			}
+553	
+554		}
+555	
+556		return nil
+557	}
+558	
+559	func (n *node) findEdge(ntyp nodeTyp, label byte) *node {
+560		nds := n.children[ntyp]
+561		num := len(nds)
+562		idx := 0
+563	
+564		switch ntyp {
+565		case ntStatic, ntParam, ntRegexp:
+566			i, j := 0, num-1
+567			for i <= j {
+568				idx = i + (j-i)/2
+569				if label > nds[idx].label {
+570					i = idx + 1
+571				} else if label < nds[idx].label {
+572					j = idx - 1
+573				} else {
+574					i = num // breaks cond
+575				}
+576			}
+577			if nds[idx].label != label {
+578				return nil
+579			}
+580			return nds[idx]
+581	
+582		default: // catch all
+583			return nds[idx]
+584		}
+585	}
+586	
+587	func (n *node) isLeaf() bool {
+588		return n.endpoints != nil
+589	}
+590	
+591	func (n *node) findPattern(pattern string) bool {
+592		nn := n
+593		for _, nds := range nn.children {
+594			if len(nds) == 0 {
+595				continue
+596			}
+597	
+598			n = nn.findEdge(nds[0].typ, pattern[0])
+599			if n == nil {
+600				continue
+601			}
+602	
+603			var idx int
+604			var xpattern string
+605	
+606			switch n.typ {
+607			case ntStatic:
+608				idx = longestPrefix(pattern, n.prefix)
+609				if idx < len(n.prefix) {
+610					continue
+611				}
+612	
+613			case ntParam, ntRegexp:
+614				idx = strings.IndexByte(pattern, '}') + 1
+615	
+616			case ntCatchAll:
+617				idx = longestPrefix(pattern, "*")
+618	
+619			default:
+620				panic("chi: unknown node type")
+621			}
+622	
+623			xpattern = pattern[idx:]
+624			if len(xpattern) == 0 {
+625				return true
+626			}
+627	
+628			return n.findPattern(xpattern)
+629		}
+6
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

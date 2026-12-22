@@ -1,0 +1,417 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Dynamic boundaries (the static path ends at runtime dispatch)**
+
+- `divide` (rich/text.py:1181) — computed member call: `_line_appends[line_no](_Span(new_start, new_end, style))`
+
+> These sites choose their call target at runtime (registry / bus / reflection) — the site shown IS where the flow continues. To follow it, run spannercg_explore or spannercg_node on a candidate; source for the sites above is included below.
+
+> Full source for these symbols is below — the call flow among them, followed by their bodies.
+**Exploration: 
+
+ISSUE:
+Make the offsets of `Text.stylize(style, start=0, end=None)` (rich/text.py) keyword-only: `stylize(style, *, start=0, end=None)`, so `text.stylize("bold", 0, 5)` must be written `text.stylize("bold", start=0, end=5)`. Leave `stylize_before` unchanged. Update every caller that passes `start` or `end` positionally.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 113 symbols across 5 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `Confirm` (rich/prompt.py:340) — 5 callers; tests: `tests/test_prompt.py`
+- `stylize_before` (rich/text.py:483) — 3 callers in `rich/syntax.py`, `rich/panel.py`; tests: `tests/test_text.py`
+- `stylize` (rich/text.py:457) — 20 callers in `rich/panel.py`, `rich/syntax.py`, `rich/_inspect.py`, `rich/markdown.py` +2 more; tests: `examples/tree.py`, `examples/listdir.py`, `tests/test_text.py`, `examples/print_calendar.py` +1
+- `copy` (rich/text.py:443) — 13 callers in `rich/panel.py`, `rich/prompt.py`, `rich/_inspect.py`, `rich/markdown.py` +2 more; tests: `tests/test_text.py`
+- `Style` (rich/style.py:40) — 221 callers in `rich/__main__.py`, `rich/_win32_console.py`, `rich/ansi.py`, `rich/bar.py` +19 more; tests: `benchmarks/benchmarks.py`, `examples/log.py`, `tests/test_ansi.py`, `tests/test_bar.py` +14
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`rich/text.py`** — Text(references), Style(references), plain(calls), Span(references), from_meta(calls), stylize(calls), +11 more
+
+```python
+440	        )
+441	        return copy_self
+442	
+443	    def copy(self) -> "Text":
+444	        """Return a copy of this instance."""
+445	        copy_self = Text(
+446	            self.plain,
+447	            style=self.style,
+448	            justify=self.justify,
+449	            overflow=self.overflow,
+450	            no_wrap=self.no_wrap,
+451	            end=self.end,
+452	            tab_size=self.tab_size,
+453	        )
+454	        copy_self._spans[:] = self._spans
+455	        return copy_self
+456	
+457	    def stylize(
+458	        self,
+459	        style: Union[str, Style],
+460	        start: int = 0,
+461	        end: Optional[int] = None,
+462	    ) -> None:
+463	        """Apply a style to the text, or a portion of the text.
+464	
+465	        Args:
+466	            style (Union[str, Style]): Style instance or style definition to apply.
+467	            start (int): Start offset (negative indexing is supported). Defaults to 0.
+468	            end (Optional[int], optional): End offset (negative indexing is supported), or None for end of text. Defaults to None.
+469	        """
+470	        if style:
+471	            length = len(self)
+472	            if start < 0:
+473	                start = length + start
+474	            if end is None:
+475	                end = length
+476	            if end < 0:
+477	                end = length + end
+478	            if start >= length or end <= start:
+479	                # Span not in text or not valid
+480	                return
+481	            self._spans.append(Span(start, min(length, end), style))
+482	
+483	    def stylize_before(
+484	        self,
+485	        style: Union[str, Style],
+486	        start: int = 0,
+487	        end: Optional[int] = None,
+488	    ) -> None:
+489	        """Apply a style to the text, or a portion of the text. Styles will be applied before other styles already present.
+490	
+491	        Args:
+492	            style (Union[str, Style]): Style instance or style definition to apply.
+493	            start (int): Start offset (negative indexing is supported). Defaults to 0.
+494	            end (Optional[int], optional): End offset (negative indexing is supported), or None for end of text. Defaults to None.
+495	        """
+496	        if style:
+497	            length = len(self)
+498	            if start < 0:
+499	                start = length + start
+500	            if end is None:
+501	                end = length
+502	            if end < 0:
+503	                end = length + end
+504	            if start >= length or end <= start:
+505	                # Span not in text or not valid
+506	                return
+507	            self._spans.insert(0, Span(start, min(length, end), style))
+508	
+509	    def apply_meta(
+510	        self, meta: Dict[str, Any], start: int = 0, end: Optional[int] = None
+511	    ) -> None:
+512	        """Apply metadata to the text, or a portion of the text.
+513	
+514	        Args:
+515	            meta (Dict[str, Any]): A dict of meta information.
+516	            start (int): Start offset (negative indexing is supported). Defaults to 0.
+517	            end (Optional[int], optional): End offset (negative indexing is supported), or None for end of text. Defaults to None.
+518	
+519	        """
+520	        style = Style.from_meta(meta)
+521	        self.stylize(style, start=start, end=end)
+522	
+523	    def on(self, meta: Optional[Dict[str, Any]] = None, **handlers: Any) -> "Text":
+524	        """Apply event handlers (used by Textual project).
+525	
+526	        Example:
+527	            >>> from rich.text import Text
+528	            >>> text = Text("hello world")
+529	            >>> text.on(click="view.toggle('world')")
+530	
+531	        Args:
+532	            meta (Dict[str, Any]): Mapping of meta information.
+533	            **handlers: Keyword args are prefixed with "@" to defined handlers.
+534	
+535	        Returns:
+536	            Text: Self is returned to method may be chained.
+537	        """
+538	        meta = {} if meta is None else meta
+539	        meta.update({f"@{key}": value for key, value in handlers.items()})
+540	        self.stylize(Style.from_meta(meta))
+541	        return self
+542	
+543	    def remove_suffix(self, suffix: str) -> None:
+544	        """Remove a suffix if it exists.
+545	
+546	        Args:
+547	            suffix (str): Suffix to remove.
+548	        """
+549	        if self.plain.endswith(suffix):
+550	            self.right_crop(len(suffix))
+551	
+552	    def get_style_at_offset(self, console: "Console", offset: int) -> Style:
+553	        """Get the style of a character at give offset.
+554	
+555	        Args:
+556	            console (~Console): Console where text will be rendered.
+557	            offset (int): Offset in to text (negative indexing supported)
+558	
+559	        Returns:
+560	            Style: A Style instance.
+561	        """
+562	        # TODO: This is a little inefficient, it is only used by full justify
+563	        if offset < 0:
+564	            offset = len(self) + offset
+565	        get_style = console.get_style
+566	        style = get_style(self.style).copy()
+567	        for start, end, span_style in self._spans:
+568	            if end > offset >= start:
+569	                style += get_style(span_style, default="")
+570	        return style
+571	
+572	    def extend_style(self, spaces: int) -> None:
+573	        """Extend the Text given number of spaces where the spaces have the same style as the last character.
+```
+
+**`rich/style.py`** — Style(references), references(references), StyleType(variable), __get__(method), __init__(method), current(method), +2 more
+
+```python
+16	)
+17	
+18	# Style instances and style definitions are often interchangeable
+19	StyleType = Union[str, "Style"]
+20	
+21	
+22	_id_generator = count(getrandbits(24))
+
+... (gap) ...
+
+30	    def __init__(self, bit_no: int) -> None:
+31	        self.bit = 1 << bit_no
+32	
+33	    def __get__(self, obj: "Style", objtype: Type["Style"]) -> Optional[bool]:
+34	        if obj._set_attributes & self.bit:
+35	            return obj._attributes & self.bit != 0
+36	        return None
+37	
+38	
+39	@rich_repr
+
+... (gap) ...
+
+64	
+65	    """
+66	
+67	    _color: Optional[Color]
+68	    _bgcolor: Optional[Color]
+69	    _attributes: int
+70	    _set_attributes: int
+71	    _hash: Optional[int]
+
+... (gap) ...
+
+767	
+768	    __slots__ = ["_stack"]
+769	
+770	    def __init__(self, default_style: "Style") -> None:
+771	        self._stack: List[Style] = [default_style]
+772	
+773	    def __repr__(self) -> str:
+774	        return f"<stylestack {self._stack!r}>"
+775	
+776	    @property
+777	    def current(self) -> Style:
+778	        """Get the Style at the top of the stack."""
+779	        return self._stack[-1]
+780	
+781	    def push(self, style: Style) -> None:
+782	        """Push a new style on to the stack.
+783	
+784	        Args:
+785	            style (Style): New style to combine with current style.
+786	        """
+787	        self._stack.append(self._stack[-1] + style)
+788	
+789	    def pop(self) -> Style:
+790	        """Pop last style and discard.
+791	
+792	        Returns:
+793	            Style: New current style (also available as stack.current)
+794	        """
+795	        self._stack.pop()
+796	        return self._stack[-1]
+797	
+```
+
+**`rich/prompt.py`** — Text(references), DefaultType(variable), InvalidResponse(class), extends(extends), references(references), Confirm(class), +7 more
+
+```python
+5	from .text import Text, TextType
+6	
+7	PromptType = TypeVar("PromptType")
+8	DefaultType = TypeVar("DefaultType")
+9	
+10	
+11	class PromptError(Exception):
+12	    """Exception base class for prompt related errors."""
+13	
+14	
+15	class InvalidResponse(PromptError):
+16	    """Exception to indicate a response was invalid. Raise this within process_response() to indicate an error
+17	    and provide an error message.
+18	
+19	    Args:
+20	        message (Union[str, Text]): Error message.
+21	    """
+22	
+23	    def __init__(self, message: TextType) -> None:
+24	        self.message = message
+25	
+26	    def __rich__(self) -> TextType:
+27	        return self.message
+28	
+29	
+30	class PromptBase(Generic[PromptType]):
+31	    """Ask the user for input until a valid response is received. This is the base class, see one of
+32	    the concrete classes for examples.
+33	
+
+... (gap) ...
+
+337	    validate_error_message = "[prompt.invalid]Please enter a number"
+338	
+339	
+340	class Confirm(PromptBase[bool]):
+341	    """A yes / no confirmation prompt.
+342	
+343	    Example:
+344	        >>> if Confirm.ask("Continue"):
+345	                run_job()
+346	
+347	    """
+348	
+349	    response_type = bool
+350	    validate_error_message = "[prompt.invalid]Please enter Y or N"
+351	    choices: List[str] = ["y", "n"]
+352	
+353	    def render_default(self, default: DefaultType) -> Text:
+354	        """Render the default as (y) or (n) rather than True/False."""
+355	        yes, no = self.choices
+356	        return Text(f"({yes})" if default else f"({no})", style="prompt.default")
+357	
+358	    def process_response(self, value: str) -> bool:
+359	        """Convert choices to a bool."""
+360	        value = value.strip().lower()
+361	        if value not in self.choices:
+362	            raise InvalidResponse(self.validate_error_message)
+363	        return value == self.choices[0]
+364	
+365	
+366	if __name__ == "__main__":  # pragma: no cover
+```
+
+**`rich/spinner.py`** — update(method), Spinner(class), __rich_measure__(method), render(method), __rich_console__(method), __init__(method), +1 more
+
+```python
+1	from typing import TYPE_CHECKING, List, Optional, Union, cast
+2	
+3	from ._spinners import SPINNERS
+4	from .measure import Measurement
+5	from .table import Table
+6	from .text import Text
+7	
+8	if TYPE_CHECKING:
+9	    from .console import Console, ConsoleOptions, RenderableType, RenderResult
+10	    from .style import StyleType
+11	
+12	
+13	class Spinner:
+14	    """A spinner animation.
+15	
+16	    Args:
+17	        name (str): Name of spinner (run python -m rich.spinner).
+18	        text (RenderableType, optional): A renderable to display at the right of the spinner (str or Text typically). Defaults to "".
+19	        style (StyleType, optional): Style for spinner animation. Defaults to None.
+20	        speed (float, optional): Speed factor for animation. Defaults to 1.0.
+21	
+22	    Raises:
+23	        KeyError: If name isn't one of the supported spinner animations.
+24	    """
+25	
+26	    def __init__(
+27	        self,
+28	        name: str,
+29	        text: "RenderableType" = "",
+30	        *,
+31	        style: Optional["StyleType"] = None,
+32	        speed: float = 1.0,
+33	    ) -> None:
+34	        try:
+35	            spinner = SPINNERS[name]
+36	        except KeyError:
+37	            raise KeyError(f"no spinner called {name!r}")
+38	        self.text: "Union[RenderableType, Text]" = (
+39	            Text.from_markup(text) if isinstance(text, str) else text
+40	        )
+41	        self.name = name
+42	        self.frames = cast(List[str], spinner["frames"])[:]
+43	        self.interval = cast(float, spinner["interval"])
+44	        self.start_time: Optional[float] = None
+45	        self.style = style
+46	        self.speed = speed
+47	        self.frame_no_offset: float = 0.0
+48	        self._update_speed = 0.0
+49	
+50	    def __rich_console__(
+51	        self, console: "Console", options: "ConsoleOptions"
+52	    ) -> "RenderResult":
+53	        yield self.render(console.get_time())
+54	
+55	    def __rich_measure__(
+56	        self, console: "Console", options: "ConsoleOptions"
+57	    ) -> Measurement:
+58	        text = self.render(0)
+59	        return Measurement.get(console, options, text)
+60	
+61	    def render(self, time: float) -> "RenderableType":
+62	        """Render the spinner for a given time.
+63	
+64	        Args:
+65	            time (float): Time in seconds.
+66	
+67	        Returns:
+68	            RenderableType: A renderable containing animation frame.
+69	        """
+70	        if self.start_time is None:
+71	            self.start_time = time
+72	
+73	        frame_no = ((time - self.start_time) * self.speed) / (
+74	            self.interval / 1000.0
+75	        ) + self.frame_no_offset
+76	        frame = Text(
+77	            self.frames[int(frame_no) % len(self.frames)], style=self.style or ""
+78	        )
+79	
+80	        if self._update_speed:
+81	            self.frame_no_offset = frame_no
+82	            self.start_time = time
+83	            self.speed = self._update_speed
+84	            self._update_speed = 0.0
+85	
+86	        if not self.text:
+87	            return frame
+88	        elif isinstance(self.text, (str, Text)):
+89	            return Text.assemble(frame, " ", self.text)
+90	        else:
+91	            table = Table.grid(padding=1)
+92	            table.add_row(frame, self.text)
+93	            return table
+94	
+95	    def update(
+96	        self,
+97	        *,
+98	        text: "RenderableType" = "",
+99	        style: Optional["StyleType"] = None,
+100	        speed: Optional[float] = None,
+101	    ) -> None:
+102	        """Updates attributes of a spinner after it has been started.
+103	
+104	        Args:
+105	            text (RenderableType, optional): A renderable to display at the right of the spinner (str or Text typically). Defaults to "".
+106	            style (StyleType, optional): Style for spinner animation. Defaults to None.
+107	            speed (float, optional): Speed factor for animation. Defaul
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

@@ -1,0 +1,333 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: 
+
+ISSUE:
+The method name `get_headers` on `HTTPException` (src/werkzeug/exceptions.py) does not say which headers it returns. Rename `HTTPException.get_headers` to `response_headers`. The rename must cover the base class, every subclass that overrides it, and every place that calls or refers to it, including tests. Leave comments, docstrings and other documentation text unchanged. Behavior must not change: the project must still work and its tests must pass.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 90 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `get_headers` (src/werkzeug/exceptions.py:126) — 5 callers in `src/werkzeug/exceptions.py`; tested via callers: `tests/test_exceptions.py`
+- `get_headers` (src/werkzeug/exceptions.py:327) — 1 caller; tests: `tests/test_exceptions.py`
+- `get_headers` (src/werkzeug/exceptions.py:391) — 1 caller; tests: `tests/test_exceptions.py`
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/werkzeug/exceptions.py`** — references(references), name(calls), Response(references), get_response(method), get_response(calls), +15 more
+
+```python
+65	    from .wrappers.response import Response as WSGIResponse
+66	
+67	
+68	class HTTPException(Exception):
+69	    """The base class for all HTTP exceptions. This exception can be called as a WSGI
+70	    application to render a default error page or you can catch the subclasses
+71	    of it independently and render nicer error messages.
+72	
+73	    .. versionchanged:: 2.1
+74	        Removed the ``wrap`` class method.
+75	    """
+76	
+77	    code: int | None = None
+78	    description: str | None = None
+79	
+80	    def __init__(
+81	        self,
+82	        description: str | None = None,
+83	        response: SansIOResponse | None = None,
+84	    ) -> None:
+85	        super().__init__()
+86	        if description is not None:
+87	            self.description = description
+88	        self.response = response
+89	
+90	    @property
+91	    def name(self) -> str:
+92	        """The status name."""
+93	        try:
+94	            return HTTPStatus(self.code or 0).phrase
+95	        except ValueError:
+96	            return "Unknown"
+97	
+98	    def get_description(
+99	        self,
+100	        environ: WSGIEnvironment | None = None,
+101	        scope: dict[str, t.Any] | None = None,
+102	    ) -> str:
+103	        """Get the description."""
+104	        if self.description is None:
+105	            description = ""
+106	        else:
+107	            description = self.description
+108	
+109	        description = escape(description).replace("\n", Markup("<br>"))
+110	        return f"<p>{description}</p>"
+111	
+112	    def get_body(
+113	        self,
+114	        environ: WSGIEnvironment | None = None,
+115	        scope: dict[str, t.Any] | None = None,
+116	    ) -> str:
+117	        """Get the HTML body."""
+118	        return (
+119	            "<!doctype html>\n"
+120	            "<html lang=en>\n"
+121	            f"<title>{self.code} {escape(self.name)}</title>\n"
+122	            f"<h1>{escape(self.name)}</h1>\n"
+123	            f"{self.get_description(environ)}\n"
+124	        )
+125	
+126	    def get_headers(
+127	        self,
+128	        environ: WSGIEnvironment | None = None,
+129	        scope: dict[str, t.Any] | None = None,
+130	    ) -> list[tuple[str, str]]:
+131	        """Get a list of headers."""
+132	        return [("Content-Type", "text/html; charset=utf-8")]
+133	
+134	    @t.overload
+135	    def get_response(
+136	        self,
+137	        environ: WSGIEnvironment | WSGIRequest | None = ...,
+138	        scope: None = None,
+139	    ) -> WSGIResponse: ...
+140	    @t.overload
+141	    def get_response(
+142	        self,
+143	        environ: None = None,
+144	        scope: dict[str, t.Any] = ...,
+145	    ) -> SansIOResponse: ...
+146	    def get_response(
+147	        self,
+148	        environ: WSGIEnvironment | WSGIRequest | None = None,
+149	        scope: dict[str, t.Any] | None = None,
+150	    ) -> WSGIResponse | SansIOResponse:
+151	        """Get a response object.
+152	
+153	        :param environ: A WSGI environ dict or request object. If given, may be
+154	            used to customize the response based on the request.
+155	        :param scope: An ASGI scope dict. If given, may be used to customize the
+156	            response based on the request.
+157	        :return: A WSGI :class:`werkzeug.wrappers.Response` if called without
+158	            arguments or with ``environ``. A sans-IO
+159	            :class:`werkzeug.sansio.Response` for ASGI if called with
+160	            ``scope``.
+161	        """
+162	        from .wrappers.response import Response
+163	
+164	        if self.response is not None:
+165	            return self.response
+166	        if environ is not None:
+167	            environ = _get_environ(environ)
+168	        headers = self.get_headers(environ, scope)
+169	        return Response(self.get_body(environ, scope), self.code, headers)
+170	
+171	    def __call__(
+172	        self, environ: WSGIEnvironment, start_response: StartResponse
+173	    ) -> t.Iterable[bytes]:
+174	        """Call the exception as WSGI application.
+175	
+176	        :param environ: the WSGI environment.
+177	        :param start_response: the response callable provided by the WSGI
+178	                               server.
+179	        """
+180	        response = self.get_response(environ)
+181	        return response(environ, start_response)
+182	
+183	    def __str__(self) -> str:
+184	        code = self.code if self.code is not None else "???"
+185	        return f"{code} {self.name}: {self.description}"
+186	
+187	    def __repr__(self) -> str:
+188	        code = self.code if self.code is not None else "???"
+189	        return f"<{type(self).__name__} '{code}: {self.name}'>"
+190	
+191	
+192	class BadRequest(HTTPException):
+193	    """*400* `Bad Request`
+194	
+195	    Raise if the browser sends something to the application the application
+196	    or server cannot handle.
+197	    """
+198	
+199	    code = 400
+200	    description = (
+201	        "The browser (or proxy) sent a request that this server could not understand."
+202	    )
+203	
+204	
+205	class BadRequestKeyError(BadRequest, KeyError):
+```
+
+**`src/werkzeug/datastructures/headers.py`** — calls(calls), __getitem__(method), __init__(method), Headers(references), references(references), +4 more
+
+```python
+58	       was an API that does not support the changes to the encoding model.
+59	    """
+60	
+61	    def __init__(
+62	        self,
+63	        defaults: (
+64	            Headers
+65	            | MultiDict[str, t.Any]
+66	            | cabc.Mapping[str, t.Any | list[t.Any] | tuple[t.Any, ...] | set[t.Any]]
+67	            | cabc.Iterable[tuple[str, t.Any]]
+68	            | None
+69	        ) = None,
+70	    ) -> None:
+71	        self._list: list[tuple[str, str]] = []
+72	
+73	        if defaults is not None:
+74	            self.extend(defaults)
+75	
+76	    @t.overload
+77	    def __getitem__(self, key: str) -> str: ...
+78	    @t.overload
+79	    def __getitem__(self, key: int) -> tuple[str, str]: ...
+80	    @t.overload
+81	    def __getitem__(self, key: slice) -> te.Self: ...
+82	    def __getitem__(self, key: str | int | slice) -> str | tuple[str, str] | te.Self:
+83	        if isinstance(key, str):
+84	            return self._get_key(key)
+85	
+86	        if isinstance(key, int):
+87	            return self._list[key]
+88	
+89	        return self.__class__(self._list[key])
+90	
+91	    def _get_key(self, key: str) -> str:
+92	        ikey = key.lower()
+
+... (gap) ...
+
+601	    return value  # type: ignore[no-any-return]
+602	
+603	
+604	class EnvironHeaders(ImmutableHeadersMixin, Headers):  # type: ignore[misc]
+605	    """Read only version of the headers from a WSGI environment.  This
+606	    provides the same interface as `Headers` and is constructed from
+607	    a WSGI environment.
+608	    From Werkzeug 0.3 onwards, the `KeyError` raised by this class is also a
+609	    subclass of the :exc:`~exceptions.BadRequest` HTTP exception and will
+610	    render a page for a ``400 BAD REQUEST`` if caught in a catch-all for
+611	    HTTP exceptions.
+612	    """
+613	
+614	    def __init__(self, environ: WSGIEnvironment) -> None:
+615	        super().__init__()
+616	        self.environ = environ
+617	
+618	    def __eq__(self, other: object) -> bool:
+619	        if not isinstance(other, EnvironHeaders):
+620	            return NotImplemented
+621	
+622	        return self.environ is other.environ
+623	
+624	    __hash__ = None
+625	
+626	    def __getitem__(self, key: str) -> str:  # type: ignore[override]
+627	        return self._get_key(key)
+628	
+629	    def _get_key(self, key: str) -> str:
+630	        if not isinstance(key, str):
+631	            raise BadRequestKeyError(key)
+632	
+633	        key = key.upper().replace("-", "_")
+634	
+635	        if key in {"CONTENT_TYPE", "CONTENT_LENGTH"}:
+636	            return self.environ[key]  # type: ignore[no-any-return]
+637	
+638	        return self.environ[f"HTTP_{key}"]  # type: ignore[no-any-return]
+639	
+640	    def __len__(self) -> int:
+641	        return sum(1 for _ in self)
+642	
+643	    def __iter__(self) -> cabc.Iterator[tuple[str, str]]:
+644	        for key, value in self.environ.items():
+645	            if key.startswith("HTTP_") and key not in {
+646	                "HTTP_CONTENT_TYPE",
+647	                "HTTP_CONTENT_LENGTH",
+648	            }:
+649	                yield key[5:].replace("_", "-").title(), value
+650	            elif key in {"CONTENT_TYPE", "CONTENT_LENGTH"} and value:
+651	                yield key.replace("_", "-").title(), value
+652	
+653	    def copy(self) -> t.NoReturn:
+654	        raise TypeError(f"cannot create {type(self).__name__!r} copies")
+655	
+656	    def __or__(self, other: t.Any) -> t.NoReturn:
+657	        raise TypeError(f"cannot create {type(self).__name__!r} copies")
+658	
+```
+
+**`tests/test_http.py`** — Headers(references), http_date(calls), remove_entity_headers(calls), remove_hop_by_hop_headers(calls), calls(calls), +5 more
+
+```python
+319	        assert bool(etags)
+320	        assert etags.contains_raw('W/"foo"')
+321	
+322	    def test_remove_entity_headers(self):
+323	        now = http.http_date()
+324	        headers1 = [
+325	            ("Date", now),
+326	            ("Content-Type", "text/html"),
+327	            ("Content-Length", "0"),
+328	        ]
+329	        headers2 = datastructures.Headers(headers1)
+330	
+331	        http.remove_entity_headers(headers1)
+332	        assert headers1 == [("Date", now)]
+333	
+334	        http.remove_entity_headers(headers2)
+335	        assert headers2 == datastructures.Headers([("Date", now)])
+336	
+337	    def test_remove_hop_by_hop_headers(self):
+338	        headers1 = [("Connection", "closed"), ("Foo", "bar"), ("Keep-Alive", "wtf")]
+339	        headers2 = datastructures.Headers(headers1)
+340	
+341	        http.remove_hop_by_hop_headers(headers1)
+342	        assert headers1 == [("Foo", "bar")]
+343	
+344	        http.remove_hop_by_hop_headers(headers2)
+345	        assert headers2 == datastructures.Headers([("Foo", "bar")])
+346	
+347	    @pytest.mark.parametrize(
+348	        ("value", "expect"),
+
+... (gap) ...
+
+535	        val = http.dump_cookie("foo", "bar", domain="\N{SNOWMAN}.com")
+536	        assert val == "foo=bar; Domain=xn--n3h.com; Path=/"
+537	
+538	    def test_cookie_unicode_dumping(self):
+539	        val = http.dump_cookie("foo", "\N{SNOWMAN}")
+540	        h = datastructures.Headers()
+541	        h.add("Set-Cookie", val)
+542	        assert h["Set-Cookie"] == 'foo="\\342\\230\\203"; Path=/'
+543	
+544	        cookies = http.parse_cookie(h["Set-Cookie"])
+545	        assert cookies["foo"] == "\N{SNOWMAN}"
+546	
+547	    def test_cookie_unicode_keys(self):
+548	        # Yes, this is technically against the spec but happens
+
+... (gap) ...
+
+780	        (date(2020, 1, 1), "Wed, 01 Jan 2020 00:00:00 GMT"),
+781	    ],
+782	)
+783	def test_http_date(value, expect):
+784	    assert http.http_date(value) == expect
+785	
+786	
+787	@pytest.mark.parametrize("value", [".5", "+0.5", "0.5_1", "🯰.🯵"])
+```
+
+
+> Some file sections were trimmed for size. For a specific symbol you still need, run another `spannercg_explore` (or `spannercg_node`) with its exact name — line-numbered source, cheaper and more complete than Read.
+</spannercg_context>

@@ -1,0 +1,347 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Interface dispatch (a named method has many implementations)**
+
+- `value` → runtime dispatch to **29** types implementing `Named` — the static path ends here, the target is chosen at runtime. e.g. `VirtualBeanPropertyWriter.value` (src/main/java/com/fasterxml/jackson/databind/ser/VirtualBeanPropertyWriter.java:122), `AttributePropertyWriter.value` (src/main/java/com/fasterxml/jackson/databind/ser/impl/AttributePropertyWriter.java:81) +27 more
+
+> The method above is dispatched at runtime to one of the listed implementations (a registry / plugin / strategy interface) — there is no single static caller→callee edge; the implementations ARE the continuations. To follow one, run spannercg_explore on a listed target.
+
+> Full source for these symbols is below — the call flow among them, followed by their bodies.
+**Exploration: 
+
+ISSUE:
+The two-argument method `isEmpty(SerializerProvider provider, T value)` on `JsonSerializer` (com.fasterxml.jackson.databind) is hard to find among the hundreds of unrelated `isEmpty` calls in jackson-databind (on strings, collections, JSON nodes and so on). Rename `JsonSerializer.isEmpty(SerializerProvider, T)` to `isEmptyValue`. The rename must cover the declaration in `JsonSerializer`, every serializer subclass that overrides it (including test classes), and every place that calls it on a serializer, including tests. Do not rename the deprecated one-argument `JsonSerializer.isEmpty(T)`, `JsonSerializable.isEmpty(SerializerProvider)` or its implementations, or any other `isEmpty` method; they are different methods. Behavior must not change: the project must still build and its tests must pass.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 35 symbols across 7 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `JsonValueSerializer` (src/main/java/com/fasterxml/jackson/databind/ser/std/JsonValueSerializer.java:40) — 7 callers in `src/main/java/com/fasterxml/jackson/databind/ser/std/JsonValueSerializer.java`, `src/main/java/com/fasterxml/jackson/databind/ser/BasicSerializerFactory.java`; no tests found within 3 caller hops
+- `JsonSerialize` (src/main/java/com/fasterxml/jackson/databind/annotation/JsonSerialize.java:29) — 53 callers in `src/main/java/com/fasterxml/jackson/databind/ser/std/ReferenceTypeSerializer.java`, `src/main/java/com/fasterxml/jackson/databind/MapperFeature.java`, `src/main/java/com/fasterxml/jackson/databind/introspect/AnnotationIntrospectorPair.java`, `src/main/java/com/fasterxml/jackson/databind/ser/BasicSerializerFactory.java` +2 more; tests: `src/test/java/com/fasterxml/jackson/databind/ser/TestJsonSerialize2.java`, `src/test/java/com/fasterxml/jackson/databind/ser/SerializationAnnotationsTest.java`, `src/test/java/com/fasterxml/jackson/databind/jsontype/jdk/TypeRefinementForMapTest.java`, `src/test/java/com/fasterxml/jackson/databind/module/SimpleModuleAddMethodsTest.java` +43
+- `JsonFormatVisitorWithSerializerProvider` (src/main/java/com/fasterxml/jackson/databind/jsonFormatVisitors/JsonFormatVisitorWithSerializerProvider.java:11) — 4 callers in `src/main/java/com/fasterxml/jackson/databind/jsonFormatVisitors/JsonFormatVisitorWrapper.java`, `src/main/java/com/fasterxml/jackson/databind/jsonFormatVisitors/JsonMapFormatVisitor.java`, `src/main/java/com/fasterxml/jackson/databind/jsonFormatVisitors/JsonArrayFormatVisitor.java`, `src/main/java/com/fasterxml/jackson/databind/jsonFormatVisitors/JsonObjectFormatVisitor.java`; tested via callers: `src/test/java/com/fasterxml/jackson/databind/jsonschema/SchemaWithUUIDTest.java`, `src/test/java/com/fasterxml/jackson/databind/jsonschema/FormatVisitor5393Test.java` +3
+
+**Relationships**
+
+**extends:**
+- TestSerializerProvider → DatabindTestUtil
+- EnumDeserializerJsonValue5271Test → DatabindTestUtil
+- JsonValueSerializer → JsonSerializer
+- JsonValueSerializer → StdSerializer
+- UCStringSerializer → JsonSerializer
+- UCStringSerializer → StdScalarSerializer
+- StdScalarSerializer → StdSerializer
+- DefaultSerializerProvider → DatabindContext
+- DefaultSerializerProvider → SerializerProvider
+- StdSerializer → JsonSerializer
+- ... and 58 more
+
+**implements:**
+- JsonSerializer → JsonFormatVisitable
+- StdSerializer → SchemaAware
+- JsonValueSerializer → ContextualSerializer
+- JsonValueSerializer → SchemaAware
+- Base → JsonFormatVisitorWithSerializerProvider
+- Base → JsonFormatVisitorWithSerializerProvider
+- Base → JsonFormatVisitorWithSerializerProvider
+- ListingVisitor → JsonFormatVisitorWithSerializerProvider
+- Base → JsonFormatVisitorWithSerializerProvider
+- BogusJsonFormatVisitorWrapper → JsonFormatVisitorWithSerializerProvider
+- ... and 45 more
+
+**references:**
+- TestSerializerProvider → DatabindTestUtil
+- testFindExplicit → SerializerFactory
+- testFindExplicit → ObjectMapper
+- testFindExplicit → NoPropsBean
+- testFindExplicit → MyBean
+- testFindExplicit → SerializationConfig
+- testFindExplicit → DefaultSerializerProvider
+- DatabindTestUtil → ObjectMapper
+- EnumDeserializerJsonValue5271Test → ObjectReader
+- EnumDeserializerJsonValue5271Test → DatabindTestUtil
+- ... and 178 more
+
+**calls:**
+- testFindExplicit → hasSerializerFor
+- testFindExplicit → getSerializationConfig
+- testFindExplicit → newJsonMapper
+- testFindExplicit → constructType
+- testFindExplicit → getDefaultNullValueSerializer
+- testFindExplicit → createInstance
+- testFindExplicit → getUnknownTypeSerializer
+- testFindExplicit → findKeySerializer
+- testFindExplicit → createInstance
+- testFindExplicit → getDefaultNullKeySerializer
+- ... and 66 more
+
+**instantiates:**
+- testFindExplicit → Impl
+- testFindExplicit → BeanSerializerFactory
+- withResolved → JsonValueSerializer
+- JsonValueSerializer → JsonValueSerializer
+- JsonValueSerializer → JsonValueSerializer
+- construct → JsonValueSerializer
+- testWithCustomElements → UCStringSerializer
+- UCStringSerializer → StdScalarSerializer
+
+**imports:**
+- com.fasterxml.jackson.databind.ser → DatabindTestUtil
+- com.fasterxml.jackson.databind.ser → com.fasterxml.jackson.databind
+- com.fasterxml.jackson.databind.deser.enums → DatabindTestUtil
+- com.fasterxml.jackson.databind.deser.enums → com.fasterxml.jackson.databind
+- com.fasterxml.jackson.databind → newJsonMapper
+- com.fasterxml.jackson.databind.ser → JsonSerialize
+- com.fasterxml.jackson.databind.ser → JsonSerialize
+- com.fasterxml.jackson.databind.jsontype.jdk → JsonSerialize
+- com.fasterxml.jackson.databind.module → JsonSerialize
+- com.fasterxml.jackson.databind.tofix → JsonSerialize
+- ... and 12 more
+
+**overrides:**
+- getProvider → getProvider
+- getProvider → getProvider
+- getProvider → getProvider
+- getProvider → getProvider
+- getProvider → getProvider
+- getProvider → getProvider
+- getProvider → getProvider
+- getProvider → getProvider
+- serialize → serialize
+- serialize → serialize
+- ... and 10 more
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/main/java/com/fasterxml/jackson/databind/SerializerProvider.java`** — references(references), calls(calls), JsonSerializer(references), SerializerProvider(method), SerializerProvider(references), SerializationConfig(references), SerializerCache(instantiates), DatabindContext(extends), DatabindContext(references), SerializerFactory(references), +6 more
+
+```java
+53	 * to align with {@link DeserializationContext}.
+54	 *
+55	 */
+56	public abstract class SerializerProvider
+57	    extends DatabindContext
+58	{
+59	    /**
+60	     * Setting for determining whether mappings for "unknown classes" should be
+
+... (gap) ...
+
+86	    /**
+87	     * Serialization configuration to use for serialization processing.
+88	     */
+89	    protected final SerializationConfig _config;
+90	
+91	    /**
+92	     * View used for currently active serialization, if any.
+
+... (gap) ...
+
+198	     * which is only used as the template for constructing per-binding
+199	     * instances.
+200	     */
+201	    public SerializerProvider()
+202	    {
+203	        _config = null;
+204	        _serializerFactory = null;
+205	        _serializerCache = new SerializerCache();
+206	        // Blueprints doesn't have access to any serializers...
+207	        _knownSerializers = null;
+208	
+209	        _serializationView = null;
+210	        _attributes = null;
+211	
+212	        // not relevant for blueprint instance, could set either way:
+213	        _stdNullValueSerializer = true;
+214	    }
+215	
+216	    /**
+217	     * "Copy-constructor", used by sub-classes when creating actual non-blueprint
+218	     * instances to use.
+219	     *
+220	     * @param src Blueprint object used as the baseline for this instance
+221	     */
+222	    protected SerializerProvider(SerializerProvider src,
+223	            SerializationConfig config, SerializerFactory f)
+224	    {
+225	        _serializerFactory = f;
+226	        _config = config;
+227	
+228	        _serializerCache = src._serializerCache;
+229	        _unknownTypeSerializer = src._unknownTypeSerializer;
+230	        _keySerializer = src._keySerializer;
+231	        _nullValueSerializer = src._nullValueSerializer;
+232	        _nullKeySerializer = src._nullKeySerializer;
+233	
+234	        _stdNullValueSerializer = (_nullValueSerializer == DEFAULT_NULL_KEY_SERIALIZER);
+235	
+236	        _serializationView = config.getActiveView();
+237	        _attributes = config.getAttributes();
+238	
+239	        /* Non-blueprint instances do have a read-only map; one that doesn't
+240	         * need synchronization for lookups.
+241	         */
+242	        _knownSerializers = _serializerCache.getReadOnlyLookupMap();
+243	    }
+244	
+245	    /**
+246	     * Copy-constructor used when making a copy of a blueprint instance.
+247	     *
+248	     * @since 2.5
+249	     */
+250	    protected SerializerProvider(SerializerProvider src)
+251	    {
+252	        // since this is assumed to be a blue-print instance, many settings missing:
+253	        _config = null;
+254	        _serializationView = null;
+255	        _serializerFactory = null;
+256	        _knownSerializers = null;
+257	
+258	        // and others initialized to default empty state
+259	        _serializerCache = new SerializerCache();
+260	
+261	        _unknownTypeSerializer = src._unknownTypeSerializer;
+262	        _keySerializer = src._keySerializer;
+263	        _nullValueSerializer = src._nullValueSerializer;
+264	        _nullKeySerializer = src._nullKeySerializer;
+265	
+266	        _stdNullValueSerializer = src._stdNullValueSerializer;
+267	    }
+268	
+269	
+270	    /**
+271	     * @since 2.16
+272	     */
+273	    protected SerializerProvider(SerializerProvider src, SerializerCache serializerCache)
+274	    {
+275	        _serializerCache = serializerCache;
+276	
+277	        _config = src._config;
+278	        _serializationView = src._serializationView;
+279	        _serializerFactory = src._serializerFactory;
+280	        _attributes = src._attributes;
+281	
+282	        _knownSerializers = src._knownSerializers;
+283	        _unknownTypeSerializer = src._unknownTypeSerializer;
+284	
+285	        _nullValueSerializer = src._nullValueSerializer;
+286	        _nullKeySerializer = src._nullKeySerializer;
+287	        _keySerializer = src._keySerializer;
+288	        _stdNullValueSerializer = src._stdNullValueSerializer;
+289	    }
+290	
+291	    /*
+292	    /**********************************************************
+
+... (gap) ...
+
+944	     * Note that the serializer itself can be called with instances
+945	     * of any Java object, but not nulls.
+946	     */
+947	    public JsonSerializer<Object> findKeySerializer(JavaType keyType, BeanProperty property)
+948	        throws JsonMappingException
+949	    {
+950	        JsonSerializer<Object> ser = _serializerFactory.createKeySerializer(this, keyType, _keySerializer);
+951	        // 25-Feb-2011, tatu: As per [JACKSON-519], need to ensure contextuality works here, too
+952	        return _handleContextualResolvable(ser, property);
+953	    }
+954	
+955	    /**
+956	     * @since 2.7
+
+... (gap) ...
+
+970	    /**
+971	     * @since 2.0
+972	     */
+973	    public JsonSerializer<Object> getDefaultNullKeySerializer() {
+974	        return _nullKeySerializer;
+975	    }
+976	
+977	    /**
+978	     * @since 2.0
+979	     */
+980	    public JsonSerializer<Object> getDefaultNullValueSerializer() {
+981	        return _nullValueSerializer;
+982	    }
+983	
+984	    /**
+985	     * Method called to find a serializer to serializes Map keys that are nulls, 
+
+... (gap) ...
+
+1029	     *
+1030	     * @param unknownType Type for which no serializer is found
+1031	     */
+1032	    public JsonSerializer<Object> getUnknownTypeSerializer(Class<?> unknownType) {
+1033	        // 23-Apr-2015, tatu: Only return shared instance if nominal type is Object.class
+1034	        if (unknownType == Object.class) {
+1035	            return _unknownTypeSerializer;
+1036	        }
+1037	        // otherwise construct explicit instance with property handled type
+1038	        return new UnknownSerializer(unknownType);
+1039	    }
+1040	
+1041	    /**
+1042	     * Helper method called to see if given serializer is considered to be
+```
+
+**`src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java`** — references(references), find(method), JsonDeserializer(references), NullifyingDeserializer(references)
+
+```java
+45	        }
+46	    }
+47	
+48	    public static JsonDeserializer<?> find(Class<?> rawType, String clsName) {
+49	        if (rawType.isPrimitive()) {
+50	            if (rawType == Integer.TYPE) {
+51	                return IntegerDeserializer.primitiveInstance;
+52	            }
+53	            if (rawType == Boolean.TYPE) {
+54	                return BooleanDeserializer.primitiveInstance;
+55	            }
+56	            if (rawType == Long.TYPE) {
+57	                return LongDeserializer.primitiveInstance;
+58	            }
+59	            if (rawType == Double.TYPE) {
+60	                return DoubleDeserializer.primitiveInstance;
+61	            }
+62	            if (rawType == Character.TYPE) {
+63	                return CharacterDeserializer.primitiveInstance;
+64	            }
+65	            if (rawType == Byte.TYPE) {
+66	                return ByteDeserializer.primitiveInstance;
+67	            }
+68	            if (rawType == Short.TYPE) {
+69	                return ShortDeserializer.primitiveInstance;
+70	            }
+71	            if (rawType == Float.TYPE) {
+72	                return FloatDeserializer.primitiveInstance;
+73	            }
+74	            // [databind#2679]: bit odd place for this (Void.class handled in
+75	            // `JdkDeserializers`), due to `void` being primitive type
+76	            if (rawType == Void.TYPE) {
+77	                return NullifyingDeserializer.instance;
+78	            }
+79	        } else if (_classNames.contains(clsName)) {
+80	            // Start with most common types; int, boolean, long, double
+81	            if (rawType == Integer.class) {
+82	                return IntegerDeserializer.wrapperInstance;
+83	            }
+84	            if (rawType == Boolean.class) {
+85	                return BooleanDeserializer.wrapperInstance;
+86	            }
+87	            if (rawType == Long.class) {
+88	                return LongDeserializer.wrapperInstance;
+89	            }
+90	            if (rawType == Double.class) {
+91	                return DoubleDeserializer.wrapperInstance;
+92	            }
+93	            if (rawType == Character.class) {
+94	                return CharacterDeserializer.wrapperInstance;
+95	            }
+96	
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>
