@@ -1,0 +1,401 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The BaseDatabaseOperations.quote_name method signature is changing. List every site in the django/ package (excluding tests) that must change as a result (the declaration, every override in the backend hierarchy, and every call site).**
+
+Found 67 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `quote_name` (django/db/backends/base/operations.py:415) — 6 callers in `django/db/backends/base/operations.py`; tests: `tests/backends/base/test_operations.py`
+- `quote_name` (django/db/backends/base/schema.py:213) — 49 callers in `django/db/backends/base/schema.py`, `django/contrib/gis/db/backends/spatialite/schema.py`, `django/db/backends/postgresql/schema.py`, `django/db/backends/sqlite3/schema.py` +4 more; no test calls this directly
+- `Site` (django/contrib/sites/models.py:79) — 82 callers in `django/contrib/flatpages/models.py`, `django/contrib/redirects/models.py`, `django/contrib/sites/admin.py`, `django/contrib/sites/checks.py` +2 more; tests: `tests/admin_docs/test_views.py`, `tests/admin_utils/admin.py`, `tests/admin_utils/test_logentry.py`, `tests/admin_utils/tests.py` +20
+- `quote_name` (django/db/backends/mysql/operations.py:172) — 3 callers in `django/db/backends/mysql/operations.py`; no tests found within 3 caller hops
+- `quote_name` (django/db/backends/oracle/operations.py:384) — 6 callers in `django/db/backends/oracle/operations.py`; no tests found within 3 caller hops
+
+**Relationships**
+
+**calls:**
+- savepoint_commit_sql → quote_name
+- savepoint_rollback_sql → quote_name
+- cache_key_culling_sql → quote_name
+- test_quote_name → quote_name
+- savepoint_create_sql → quote_name
+- returning_columns → quote_name
+- create_unique_name → quote_name
+- create_index_name → quote_name
+- create_fk_name → quote_name
+- remove_geometry_metadata → quote_name
+- ... and 89 more
+
+**overrides:**
+- quote_name → quote_name
+- quote_name → quote_name
+- quote_name → quote_name
+- quote_name → quote_name
+- adapt_timefield_value → adapt_timefield_value
+- datetime_extract_sql → datetime_extract_sql
+- delete_model → delete_model
+- adapt_timefield_value → adapt_timefield_value
+- adapt_datetimefield_value → adapt_datetimefield_value
+- set_time_zone_sql → set_time_zone_sql
+- ... and 10 more
+
+**references:**
+- Site → DateTimeField
+- Site → SiteManager
+- Site → Model
+- FlatPage → Site
+- CustomArticle → Site
+- ExclusiveArticle → Site
+- Redirect → Site
+- SyndicatedArticle → Site
+- check_site_id → Site
+- clear_site_cache → Site
+- ... and 22 more
+
+**extends:**
+- FlatPage → Model
+- DatabaseOperations → BaseDatabaseOperations
+- DatabaseOperations → BaseDatabaseOperations
+- Redirect → Model
+- DatabaseOperations → BaseDatabaseOperations
+- DatabaseOperations → BaseDatabaseOperations
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`django/db/backends/base/operations.py`** — quote_name(calls), references(references), calls(calls), cache_key_culling_sql(method), date_extract_sql(method), returning_columns(method), fetch_returned_rows(method), quote_name(method), savepoint_create_sql(method), savepoint_commit_sql(method), +4 more
+
+```python
+100	            "format_for_duration_arithmetic() method."
+101	        )
+102	
+103	    def cache_key_culling_sql(self):
+104	        """
+105	        Return an SQL query that retrieves the first cache key greater than the
+106	        n smallest.
+107	
+108	        This is used by the 'db' cache backend to determine where to start
+109	        culling.
+110	        """
+111	        cache_key = self.quote_name("cache_key")
+112	        return f"SELECT {cache_key} FROM %s ORDER BY {cache_key} LIMIT 1 OFFSET %%s"
+113	
+114	    def unification_cast_sql(self, output_field):
+115	        """
+116	        Given a field instance, return the SQL that casts the result of a union
+117	        to that type. The resulting string should contain a '%s' placeholder
+118	        for the expression being cast.
+119	        """
+120	        return "%s"
+121	
+122	    def date_extract_sql(self, lookup_type, sql, params):
+123	        """
+124	        Given a lookup_type of 'year', 'month', or 'day', return the SQL that
+125	        extracts a value from the given date field field_name.
+126	        """
+127	        raise NotImplementedError(
+128	            "subclasses of BaseDatabaseOperations may require a date_extract_sql() "
+129	            "method"
+130	        )
+131	
+132	    def date_trunc_sql(self, lookup_type, sql, params, tzname=None):
+133	        """
+
+... (gap) ...
+
+376	        """
+377	        return value
+378	
+379	    def returning_columns(self, fields):
+380	        """
+381	        For backends that support returning columns as part of an insert or
+382	        update query, return the SQL and params to append to the query.
+383	        The returned fragment should contain a format string to hold the
+384	        appropriate column.
+385	        """
+386	        if not fields:
+387	            return "", ()
+388	        columns = [
+389	            "%s.%s"
+390	            % (
+391	                self.quote_name(field.model._meta.db_table),
+392	                self.quote_name(field.column),
+393	            )
+394	            for field in fields
+395	        ]
+396	        return "RETURNING %s" % ", ".join(columns), ()
+397	
+398	    def fetch_returned_rows(self, cursor, returning_params):
+399	        """
+400	        Given a cursor object for a DML query with a RETURNING statement,
+401	        return the selected returning rows of tuples.
+402	        """
+403	        return cursor.fetchall()
+404	
+405	    def compiler(self, compiler_name):
+406	        """
+407	        Return the SQLCompiler class corresponding to the given name,
+408	        in the namespace corresponding to the `compiler_module` attribute
+409	        on this backend.
+410	        """
+411	        if self._cache is None:
+412	            self._cache = import_module(self.compiler_module)
+413	        return getattr(self._cache, compiler_name)
+414	
+415	    def quote_name(self, name):
+416	        """
+417	        Return a quoted version of the given table, index, or column name. Do
+418	        not quote the given name if it's already been quoted.
+419	        """
+420	        raise NotImplementedError(
+421	            "subclasses of BaseDatabaseOperations may require a quote_name() method"
+422	        )
+423	
+424	    def regex_lookup(self, lookup_type):
+425	        """
+
+... (gap) ...
+
+434	            "subclasses of BaseDatabaseOperations may require a regex_lookup() method"
+435	        )
+436	
+437	    def savepoint_create_sql(self, sid):
+438	        """
+439	        Return the SQL for starting a new savepoint. Only required if the
+440	        "uses_savepoints" feature is True. The "sid" parameter is a string
+441	        for the savepoint id.
+442	        """
+443	        return "SAVEPOINT %s" % self.quote_name(sid)
+444	
+445	    def savepoint_commit_sql(self, sid):
+446	        """
+447	        Return the SQL for committing the given savepoint.
+448	        """
+449	        return "RELEASE SAVEPOINT %s" % self.quote_name(sid)
+450	
+451	    def savepoint_rollback_sql(self, sid):
+452	        """
+453	        Return the SQL for rolling back the given savepoint.
+454	        """
+455	        return "ROLLBACK TO SAVEPOINT %s" % self.quote_name(sid)
+456	
+457	    def set_time_zone_sql(self):
+458	        """
+459	        Return the SQL that will set the connection's time zone.
+460	
+461	        Return '' if the backend doesn't support time zones.
+462	        """
+463	        return ""
+464	
+465	    def sql_flush(self, style, tables, *, reset_sequences=False, allow_cascade=False):
+466	        """
+
+... (gap) ...
+
+539	
+540	    # Same as prep_for_like_query(), but called for "iexact" matches, which
+541	    # need not necessarily be implemented using "LIKE" in the backend.
+542	    prep_for_iexact_query = prep_for_like_query
+543	
+544	    def validate_autopk_value(self, value):
+545	        """
+
+... (gap) ...
+
+716	        """
+717	        pass
+718	
+719	    def conditional_expression_supported_in_where_clause(self, expression):
+720	        """
+721	        Return True, if the conditional expression is directly supported in the
+722	        WHERE clause.
+723	        """
+724	        # If the backend supports native boolean field it can accept any
+725	        # direct conditional expression usage.
+726	        if self.connection.features.has_native_boolean_field:
+727	            return True
+728	        # Most backends support direct EXISTS and lookups usage.
+729	        if isinstance(expression, (Exists, Lookup, WhereNode)):
+730	            return True
+731	        # Nested expression wrappers should be unwrapped.
+732	        if isinstance(expression, ExpressionWrapper) and expression.conditional:
+733	            return self.conditional_expression_supported_in_where_clause(
+734	                expression.expression
+735	            )
+736	        # Trust that direct usage of RawSQL can be used by itself.
+737	        if isinstance(expression, RawSQL) and expression.conditional:
+738	            return True
+739	        return False
+740	
+741	    def combine_expression(self, connector, sub_expressions):
+742	        """
+
+... (gap) ...
+
+760	            return compiler.compile(value)
+761	        return "%s", (value,)
+762	
+763	    def modify_insert_params(self, placeholder, params):
+764	        """
+765	        Allow modification of insert parameters. Needed for Oracle Spatial
+766	        backend due to #10888.
+767	        """
+768	        return params
+769	
+770	    def integer_field_range(self, internal_type):
+771	        """
+```
+
+**`django/db/backends/oracle/operations.py`** — overrides(overrides), calls(calls), quote_name(calls), BaseDatabaseOperations(extends), BaseDatabaseOperations(references), cache_key_culling_sql(method), cache_key_culling_sql(overrides), convert_empty_bytes(method), deferrable_sql(method), returning_columns(method), +11 more
+
+```python
+16	from .utils import BoundVar, BulkInsertMapper, Oracle_datetime
+17	
+18	
+19	class DatabaseOperations(BaseDatabaseOperations):
+20	    # Oracle uses NUMBER(5), NUMBER(11), and NUMBER(19) for integer fields.
+21	    # SmallIntegerField uses NUMBER(11) instead of NUMBER(5), which is used by
+22	    # SmallAutoField, to preserve backward compatibility.
+
+... (gap) ...
+
+31	        "AutoField": (-99999999999, 99999999999),
+32	        "BigAutoField": (-9999999999999999999, 9999999999999999999),
+33	    }
+34	    set_operators = {**BaseDatabaseOperations.set_operators, "difference": "MINUS"}
+35	
+36	    # TODO: colorize this SQL code with style.SQL_KEYWORD(), etc.
+37	    _sequence_reset_sql = """
+
+... (gap) ...
+
+67	        "TextField": cast_char_field_without_max_length,
+68	    }
+69	
+70	    def cache_key_culling_sql(self):
+71	        cache_key = self.quote_name("cache_key")
+72	        return (
+73	            f"SELECT {cache_key} "
+74	            f"FROM %s "
+75	            f"ORDER BY {cache_key} OFFSET %%s ROWS FETCH FIRST 1 ROWS ONLY"
+76	        )
+77	
+78	    # EXTRACT format cannot be passed in parameters.
+79	    _extract_format_re = _lazy_re_compile(r"[A-Z_]+")
+80	
+81	    def date_extract_sql(self, lookup_type, sql, params):
+82	        extract_sql = f"TO_CHAR({sql}, %s)"
+
+... (gap) ...
+
+120	    # if the time zone name is passed in parameter. Use interpolation instead.
+121	    # https://groups.google.com/forum/#!msg/django-developers/zwQju7hbG78/9l934yelwfsJ
+122	    # This regexp matches all time zone names from the zoneinfo database.
+123	    _tzname_re = _lazy_re_compile(r"^[\w/:+-]+$")
+124	
+125	    def _prepare_tzname_delta(self, tzname):
+126	        tzname, sign, offset = split_tzname_delta(tzname)
+
+... (gap) ...
+
+283	        return "" if value is None else value
+284	
+285	    @staticmethod
+286	    def convert_empty_bytes(value, expression, connection):
+287	        return b"" if value is None else value
+288	
+289	    def deferrable_sql(self):
+290	        return " DEFERRABLE INITIALLY DEFERRED"
+291	
+292	    def returning_columns(self, fields):
+293	        if not fields:
+294	            return "", ()
+295	        field_names = []
+296	        params = []
+297	        for field in fields:
+298	            field_names.append(
+299	                "%s.%s"
+300	                % (
+301	                    self.quote_name(field.model._meta.db_table),
+302	                    self.quote_name(field.column),
+303	                )
+304	            )
+305	            params.append(BoundVar(field))
+306	        return "RETURNING %s INTO %s" % (
+307	            ", ".join(field_names),
+308	            ", ".join(["%s"] * len(params)),
+309	        ), tuple(params)
+310	
+311	    def fetch_returned_rows(self, cursor, returning_params):
+312	        return list(zip(*(param.get_value() for param in returning_params)))
+313	
+314	    def no_limit_value(self):
+315	        return None
+316	
+317	    def limit_offset_sql(self, low_mark, high_mark):
+318	        fetch, offset = self._get_limit_offset_params(low_mark, high_mark)
+
+... (gap) ...
+
+325	            if sql
+326	        )
+327	
+328	    def last_executed_query(self, cursor, sql, params):
+329	        # https://python-oracledb.readthedocs.io/en/latest/api_manual/cursor.html#Cursor.statement
+330	        # The DB API definition does not define this attribute.
+331	        statement = cursor.statement
+332	        # Unlike Psycopg's `query` and MySQLdb`'s `_executed`, oracledb's
+333	        # `statement` doesn't contain the query parameters. Substitute
+334	        # parameters manually.
+335	        if statement and params:
+336	            if isinstance(params, (tuple, list)):
+337	                params = {
+338	                    f":arg{i}": param for i, param in enumerate(dict.fromkeys(params))
+339	                }
+340	            elif isinstance(params, dict):
+341	                params = {f":{key}": val for (key, val) in params.items()}
+342	            for key in sorted(params, key=len, reverse=True):
+343	                statement = statement.replace(
+344	                    key, force_str(params[key], errors="replace")
+345	                )
+346	        return (
+347	            super().last_executed_query(cursor, sql, params)
+348	            if statement is None
+349	            else statement
+350	        )
+351	
+352	    def last_insert_id(self, cursor, table_name, pk_name):
+353	        sq_name = self._get_sequence_name(cursor, strip_quotes(table_name), pk_name)
+354	        cursor.execute('"%s".currval' % sq_name)
+355	        return cursor.fetchone()[0]
+356	
+357	    def lookup_cast(self, lookup_type, internal_type=None):
+358	        if lookup_type in ("iexact", "icontains", "istartswith", "iendswith"):
+359	            return "UPPER(%s)"
+360	        if lookup_type != "isnull" and internal_type in (
+361	            "BinaryField",
+362	            "TextField",
+363	        ):
+364	            return "DBMS_LOB.SUBSTR(%s)"
+365	        return "%s"
+366	
+367	    def max_in_list_size(self):
+368	        return 1000
+369	
+370	    def max_name_length(self):
+371	        return 30
+372	
+373	    def pk_d
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

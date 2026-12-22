@@ -1,0 +1,368 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Dynamic-dispatch links among your symbols**
+(synthesized — the indirect hops grep/Read would reconstruct; the `@file:line` is the wiring site)
+
+- source → source   [dynamic: interface → impl @src/com/google/common/graph/EndpointPair.java:151]
+
+**Dynamic boundaries (the static path ends at runtime dispatch)**
+
+- `initialize` (src/com/google/common/reflect/Reflection.java:63) — reflective dispatch: `Class.forName(clazz.getName(), true, clazz.getClassLoader());`
+
+> These sites choose their call target at runtime (registry / bus / reflection) — the site shown IS where the flow continues. To follow it, run spannercg_explore or spannercg_node on a candidate; source for the sites above is included below.
+
+> Full source for these symbols is below — the call flow among them, followed by their bodies.
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The ForwardingObject.delegate method signature is changing. List every site in the production source tree that must change as a result (the declaration, every override/implementation, and every call site).**
+
+Found 30 symbols across 6 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `copyAsObjectArray` (src/com/google/common/collect/ObjectArrays.java:188) — 2 callers in `src/com/google/common/collect/CompactHashMap.java`; no tests found within 3 caller hops
+- `ObjectArrays` (src/com/google/common/collect/ObjectArrays.java:37) — 18 callers in `src/com/google/common/util/concurrent/SimpleTimeLimiter.java`, `src/com/google/common/collect/CompactHashMap.java`, `src/com/google/common/collect/CompactLinkedHashMap.java`, `src/com/google/common/collect/CompactHashSet.java` +5 more; no tests found within 3 caller hops
+- `newArray` (src/com/google/common/collect/ObjectArrays.java:49) — 2 callers in `src/com/google/common/collect/ObjectArrays.java`, `src/com/google/common/collect/Iterables.java`; no tests found within 3 caller hops
+- `newArray` (src/com/google/common/collect/ObjectArrays.java:61) — 4 callers in `src/com/google/common/collect/ObjectArrays.java`, `src/com/google/common/collect/ImmutableCollection.java`; no tests found within 3 caller hops
+- `fillArray` (src/com/google/common/collect/ObjectArrays.java:198) — 2 callers in `src/com/google/common/collect/ObjectArrays.java`; no tests found within 3 caller hops
+
+**Relationships**
+
+**calls:**
+- copyAsObjectArray → checkPositionIndexes
+- toArray → copyAsObjectArray
+- toArray → copyAsObjectArray
+- concat → newArray
+- toArray → newArray
+- newArray → newArray
+- toArrayImpl → newArray
+- toArrayImpl → newArray
+- toArray → newArray
+- concat → newArray
+- ... and 22 more
+
+**imports:**
+- com.google.common.util.concurrent → ObjectArrays
+
+**references:**
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- newArray → Platform
+- toArray → ObjectArrays
+- toArray → ObjectArrays
+- ... and 8 more
+
+**overrides:**
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+- toArray → toArray
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/com/google/common/collect/ObjectArrays.java`** — copyAsObjectArray(method), ObjectArrays(class), newArray(method), fillArray(method), toArrayImpl(method), concat(method), swap(method), checkElementsNotNull(method), checkElementNotNull(method), ObjectArrays(method), +1 more
+
+```java
+1	/*
+2	 * Copyright (C) 2007 The Guava Authors
+3	 *
+4	 * Licensed under the Apache License, Version 2.0 (the "License");
+5	 * you may not use this file except in compliance with the License.
+6	 * You may obtain a copy of the License at
+7	 *
+8	 * http://www.apache.org/licenses/LICENSE-2.0
+9	 *
+10	 * Unless required by applicable law or agreed to in writing, software
+11	 * distributed under the License is distributed on an "AS IS" BASIS,
+12	 * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+13	 * See the License for the specific language governing permissions and
+14	 * limitations under the License.
+15	 */
+16	
+17	package com.google.common.collect;
+18	
+19	import static com.google.common.base.Preconditions.checkPositionIndexes;
+20	import static java.lang.System.arraycopy;
+21	
+22	import com.google.common.annotations.GwtCompatible;
+23	import com.google.common.annotations.GwtIncompatible;
+24	import com.google.errorprone.annotations.CanIgnoreReturnValue;
+25	import java.lang.reflect.Array;
+26	import java.util.Arrays;
+27	import java.util.Collection;
+28	import org.jspecify.annotations.NonNull;
+29	import org.jspecify.annotations.Nullable;
+30	
+31	/**
+32	 * Static utility methods pertaining to object arrays.
+33	 *
+34	 * @author Kevin Bourrillion
+35	 * @since 2.0
+36	 */
+37	@GwtCompatible(emulated = true)
+38	@SuppressWarnings("AvoidObjectArrays")
+39	public final class ObjectArrays {
+40	
+41	  private ObjectArrays() {}
+42	
+43	  /**
+44	   * Returns a new array of the given length with the specified component type.
+45	   *
+46	   * @param type the component type
+47	   * @param length the length of the new array
+48	   */
+49	  @GwtIncompatible // Array.newInstance(Class, int)
+50	  @SuppressWarnings("unchecked")
+51	  public static <T extends @Nullable Object> T[] newArray(Class<@NonNull T> type, int length) {
+52	    return (T[]) Array.newInstance(type, length);
+53	  }
+54	
+55	  /**
+56	   * Returns a new array of the given length with the same type as a reference array.
+57	   *
+58	   * @param reference any array of the desired type
+59	   * @param length the length of the new array
+60	   */
+61	  public static <T extends @Nullable Object> T[] newArray(T[] reference, int length) {
+62	    return Platform.newArray(reference, length);
+63	  }
+64	
+65	  /**
+66	   * Returns a new array that contains the concatenated contents of two arrays.
+67	   *
+68	   * @param first the first array of elements to concatenate
+69	   * @param second the second array of elements to concatenate
+70	   * @param type the component type of the returned array
+71	   */
+72	  @GwtIncompatible // Array.newInstance(Class, int)
+73	  public static <T extends @Nullable Object> T[] concat(
+74	      T[] first, T[] second, Class<@NonNull T> type) {
+75	    T[] result = newArray(type, first.length + second.length);
+76	    arraycopy(first, 0, result, 0, first.length);
+77	    arraycopy(second, 0, result, first.length, second.length);
+78	    return result;
+79	  }
+80	
+81	  /**
+82	   * Returns a new array that prepends {@code element} to {@code array}.
+83	   *
+84	   * @param element the element to prepend to the front of {@code array}
+85	   * @param array the array of elements to append
+86	   * @return an array whose size is one larger than {@code array}, with {@code element} occupying
+87	   *     the first position, and the elements of {@code array} occupying the remaining elements.
+88	   */
+89	  public static <T extends @Nullable Object> T[] concat(@ParametricNullness T element, T[] array) {
+90	    T[] result = newArray(array, array.length + 1);
+91	    result[0] = element;
+92	    arraycopy(array, 0, result, 1, array.length);
+93	    return result;
+94	  }
+95	
+96	  /**
+97	   * Returns a new array that appends {@code element} to {@code array}.
+98	   *
+99	   * @param array the array of elements to prepend
+100	   * @param element the element to append to the end
+101	   * @return an array whose size is one larger than {@code array}, with the same contents as {@code
+102	   *     array}, plus {@code element} occupying the last position.
+103	   */
+104	  public static <T extends @Nullable Object> T[] concat(T[] array, @ParametricNullness T element) {
+105	    T[] result = Arrays.copyOf(array, array.length + 1);
+106	    result[array.length] = element;
+107	    return result;
+108	  }
+109	
+110	  /**
+111	   * Returns an array containing all of the elements in the specified collection; the runtime type
+112	   * of the returned array is that of the specified array. If the collection fits in the specified
+113	   * array, it is returned therein. Otherwise, a new array is allocated with the runtime type of the
+114	   * specified array and the size of the specified collection.
+115	   *
+116	   * <p>If the collection fits in the specified array with room to spare (i.e., the array has more
+117	   * elements than the collection), the element in the array immediately following the end of the
+118	   * collection is set to {@code null}. This is useful in determining the length of the collection
+119	   * <i>only</i> if the caller knows that the collection does not contain any null elements.
+120	   *
+121	   * <p>This method returns the elements in the order they are returned by the collection's
+122	   * iterator.
+123	   *
+124	   * <p>TODO(kevinb): support concurrently modified collections?
+125	   *
+126	   * @param c the collection for which to return an array of elements
+127	   * @param array the array in which to place the collection elements
+128	   * @throws ArrayStoreException if the runtime type of the specified array is not a supertype of
+129	   *     the runtime type of every element in the specified collection
+130	   */
+131	  static <T extends @Nullable Object> T[] toArrayImpl(Collection<?> c, T[] array) {
+132	    int size = c.size();
+133	    if (array.length < size) {
+134	      array = newArray(array, size);
+135	    }
+136	    fillArray(c, array);
+137	    if (array.length > size) {
+138	      @Nullable Object[] unsoundlyCovariantArray = array;
+139	      unsoundlyCovariantArray[size] = null;
+140	    }
+141	    return array;
+142	  }
+143	
+144	  /**
+145	   * Implementation of {@link Collection#toArray(Object[])} for collections backed by an object
+146	   * array. the runtime type of the returned array is that of the specified array. If the collection
+147	   * fits in the specified array, it is returned therein. Otherwise, a new array is allocated with
+148	   * the runtime type of the specified array and the size of the specified collection.
+149	   *
+150	   * <p>If the collection fits in the specified array with room to spare (i.e., the array has more
+151	   * elements than the collection), the element in the array immediately following the end of the
+152	   * collection is set to {@code null}. This is useful in determining the length of the collection
+153	   * <i>only</i> if the caller knows that the collection does not contain any null elements.
+154	   */
+155	  static <T extends @Nullable Object> T[] toArrayImpl(
+156	      @Nullable Object[] src, int offset, int len, T[] dst) {
+157	    checkPositionIndexes(offset, offset + len, src.length);
+158	    if (dst.length < len) {
+159	      dst = newArray(dst, len);
+160	    } else if (dst.length > len) {
+161	      @Nullable Object[] unsoundlyCovariantArray = dst;
+162	      unsoundlyCovariantArray[len] = null;
+163	    }
+164	    arraycopy(src, offset, dst, 0, len);
+165	    return dst;
+166	  }
+167	
+168	  /**
+169	   * Returns an array containing all of the elements in the specified collection. This method
+170	   * returns the elements in the order they are returned by the collection's iterator. The returned
+171	   * array is "safe" in that no references to it are maintained by the collection. The caller is
+172	   * thus free to modify the returned array.
+173	   *
+174	   * <p>This method assumes that the collection size doesn't change while the method is running.
+175	   *
+176	   * <p>TODO(kevinb): support concurrently modified collections?
+177	   *
+178	   * @param c the collection for which to return an array of elements
+179	   */
+180	  static @Nullable Object[] toArrayImpl(Collection<?> c) {
+181	    return fillArray(c, new Object[c.size()]);
+182	  }
+183	
+184	  /**
+185	   * Returns a copy of the specified subrange of the specified array that is literally an Object[],
+186	   * and not e.g. a {@code String[]}.
+187	   */
+188	  static @Nullable Object[] copyAsObjectArray(@Nullable Object[] elements, int offset, int length) {
+189	    checkPositionIndexes(offset, offset + length, elements.length);
+190	    if (length == 0) {
+191	      return new Object[0];
+192	    }
+193	    @Nullable Object[] result = new Object[length];
+194	    arraycopy(elements, offset, result, 0, length);
+195	    return result;
+196	  }
+197	
+198	  @CanIgnoreReturnValue
+199	  private static @Nullable Object[] fillArray(Iterable<?> elements, @Nullable Object[] array) {
+200	    int i = 0;
+201	    for (Object element : elements) {
+202	      array[i++] = element;
+203	    }
+204	    return array;
+205	  }
+206	
+207	  /** Swaps {@code array[i]} with {@code array[j]}. */
+208	  static void swap(Object[] array, int i, int j) {
+209	    Object temp = array[i];
+210	    array[i] = array[j];
+211	    array[j] = temp;
+212	  }
+213	
+214	  @CanIgnoreReturnValue
+215	  static Object[] checkElementsNotNull(Object... array) {
+216	    return checkElementsNotNull(array, array.length);
+217	  }
+218	
+219	  @CanIgnoreReturnValue
+220	  static Object[] checkElementsNotNull(Object[] array, int length) {
+221	    for (int i = 0; i < length; i++) {
+222	      checkElementNotNull(array[i], i);
+223	    }
+224	    return array;
+225	  }
+226	
+227	  // We do this instead of Preconditions.checkNotNull to save boxing and array
+228	  // creation cost.
+229	  @CanIgnoreReturnValue
+230	  static Object checkElementNotNull(Object element, int index) {
+231	    if (element == null) {
+232	      throw new NullPointerException("at index " + index);
+233	    }
+234	    return element;
+235	  }
+236	}
+```
+
+**`src/com/google/common/collect/CompactHashMap.java`** — calls(calls), toArray(method), toArray(calls), ObjectArrays(references), references(references), copyAsObjectArray(calls), toArrayImpl(calls)
+
+```java
+699	      super(CompactHashMap.this);
+700	    }
+701	
+702	    @Override
+703	    public @Nullable Object[] toArray() {
+704	      if (needsAllocArrays()) {
+705	        return new Object[0];
+706	      }
+707	      Map<K, V> delegate = delegateOrNull();
+708	      return (delegate != null)
+709	          ? delegate.keySet().toArray()
+710	          : ObjectArrays.copyAsObjectArray(requireKeys(), 0, size);
+711	    }
+712	
+713	    @Override
+714	    @SuppressWarnings("nullness") // b/192354773 in our checker affects toArray declarations
+715	    public <T extends @Nullable Object> T[] toArray(T[] a) {
+716	      if (needsAllocArrays()) {
+717	        if (a.length > 0) {
+718	          @Nullable Object[] unsoundlyCovariantArray = a;
+719	          unsoundlyCovariantArray[0] = null;
+720	        }
+721	        return a;
+722	      }
+723	      Map<K, V> delegate = delegateOrNull();
+724	      return (delegate != null)
+725	          ? delegate.keySet().toArray(a)
+726	          : ObjectArrays.toArrayImpl(requireKeys(), 0, size, a);
+727	    }
+728	
+729	    @Override
+730	    public boolean remove(@Nullable Object o) {
+
+... (gap) ...
+
+1021	          : Spliterators.spliterator(requireValues(), 0, size, Spliterator.ORDERED);
+1022	    }
+1023	
+1024	    @Override
+1025	    public @Nullable Object[] to
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

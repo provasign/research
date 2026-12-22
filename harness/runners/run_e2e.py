@@ -356,9 +356,14 @@ def _prism_cli_bin_dir(arm: str) -> Path:
 SPANNERCG_LAST: dict = {}   # what the last spannercg index reported (kept on the cell)
 SPANNERCG_BIN_DIR = Path(os.environ.get(
     "SPANNERCG_BIN_DIR", str(Path.home() / ".cache/prism-bench-bin/spannercg-0.1.19/bin")))
+# SpannerCG's plugin/ directory at the benchmarked commit (0be8aa4), with its MCP
+# command (`npx -y @google-cloud/spannercg@0.1.19`) pointed at the pinned launcher.
+SPANNERCG_PLUGIN_DIR = Path(os.environ.get(
+    "SPANNERCG_PLUGIN_DIR", str(Path.home() / ".cache/prism-bench-bin/spannercg-plugin-0.1.19")))
+SPANNERCG_EXTRA_TOOLS = "explore,callers,impact"   # spannercg_tools_forced
 
 
-def _spannercg_setup(wt: Path, task) -> None:
+def _spannercg_setup(wt: Path, task, arm: str = "spannercg") -> None:
     """Google SpannerCG, set up the product's own way: `spannercg index` builds
     the graph into the worktree's .spannercg/ (local store; no Spanner instance
     is configured on this machine), then its Claude Code installer writes
@@ -398,6 +403,18 @@ def _spannercg_setup(wt: Path, task) -> None:
     SPANNERCG_LAST.clear()
     SPANNERCG_LAST.update({"scip": bool(scip_args), "overlay": overlay[-1] if overlay else None,
                            "graph": next((l for l in reversed(out_lines) if "symbols" in l and "relationships" in l), None)})
+    if arm == "spannercg_plugin":
+        # The plugin path: no `spannercg install`, so no CLAUDE.md and no prompt
+        # hook. Its skills load through --plugin-dir (_cloud_cmd). Its MCP server
+        # is the plugin's own definition, handed over with --mcp-config because
+        # every cell runs --strict-mcp-config (which keeps the operator's own
+        # connectors out, and would drop a plugin-declared server too). Resident
+        # like the other spannercg arms.
+        if not (SPANNERCG_PLUGIN_DIR / ".claude-plugin" / "plugin.json").exists():
+            raise RuntimeError(f"no SpannerCG plugin at {SPANNERCG_PLUGIN_DIR}")
+        (wt / ".mcp.json").write_text(json.dumps({"mcpServers": {"spannercg": {
+            "command": "spannercg", "args": ["serve", "--mcp"], "alwaysLoad": True}}}, indent=2))
+        return
     fake_home = Path(tempfile.mkdtemp(prefix="e2e-scg-home-"))
     try:
         r2 = subprocess.run([scg, "install", "-t", "claude", "-l", "local", "--yes"], cwd=wt,
@@ -419,6 +436,8 @@ def _spannercg_setup(wt: Path, task) -> None:
         mcp_path = wt / ".mcp.json"
         cfg = json.loads(mcp_path.read_text())
         cfg["mcpServers"]["spannercg"]["alwaysLoad"] = True
+        if arm == "spannercg_tools_forced":
+            cfg["mcpServers"]["spannercg"].setdefault("env", {})["SPANNERCG_MCP_TOOLS"] = SPANNERCG_EXTRA_TOOLS
         mcp_path.write_text(json.dumps(cfg, indent=2))
 
 
@@ -432,7 +451,7 @@ def _spannercg_stop() -> None:
 
 def _index_graph(wt: Path, arm: str, task=None):
     if arm.startswith("spannercg"):
-        _spannercg_setup(wt, task)
+        _spannercg_setup(wt, task, arm)
         return
     if arm == "prism_cli":
         # Same product setup as prism_init (init + a compiler-backed index with
@@ -850,11 +869,13 @@ def _upstream_guard_settings(arm: str = "") -> str:
     merges with the prism arms' worktree read-guard hooks."""
     cmd = f"python3 {HOOKS_SRC / 'upstream_guard.py'}"
     hooks = [{"matcher": "Bash|WebFetch", "hooks": [{"type": "command", "command": cmd}]}]
-    if arm == "spannercg_forced":
-        # Test-only arm (2026-12-21): grep/rg/find and Grep/Glob are denied with
-        # a pointer to spannercg_explore (hooks/forced_spannercg_guard.py).
+    if arm in ("spannercg_forced", "spannercg_tools_forced"):
+        # Test-only arms (2026-12-21): grep/rg/find and Grep/Glob are denied with
+        # a pointer to spannercg_explore (hooks/forced_spannercg_guard.py); the
+        # tools variant's pointer also names spannercg_callers and spannercg_impact.
+        variant = " tools" if arm == "spannercg_tools_forced" else ""
         hooks.append({"matcher": "Bash|Grep|Glob", "hooks": [{"type": "command",
-                      "command": f"python3 {HOOKS_SRC / 'forced_spannercg_guard.py'}"}]})
+                      "command": f"python3 {HOOKS_SRC / 'forced_spannercg_guard.py'}{variant}"}]})
     if arm == "prism_forced":
         # Test-only arm (2026-10-11): grep/rg/find and Grep/Glob are denied with
         # a pointer to prism search (hooks/forced_prism_guard.py).
@@ -877,6 +898,8 @@ def _cloud_cmd(model: str, arm: str, wt: Path, prompt: str) -> list:
         cmd += ["--mcp-config", str(wt / ".mcp.json")]
     elif spec["mcp"]:
         cmd += ["--mcp-config", spec["mcp"]]
+    if arm == "spannercg_plugin":
+        cmd += ["--plugin-dir", str(SPANNERCG_PLUGIN_DIR)]
     return cmd
 
 

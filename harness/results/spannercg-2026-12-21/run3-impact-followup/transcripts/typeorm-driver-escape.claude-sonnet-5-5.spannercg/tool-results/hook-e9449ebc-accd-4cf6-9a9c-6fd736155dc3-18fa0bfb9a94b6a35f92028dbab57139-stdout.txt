@@ -1,0 +1,412 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The Driver.escape method signature is changing. List every site in this repository (src/ only) that must change as a result (the declaration, every implementation, and every call site).**
+
+Found 41 symbols across 4 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `OrderRepository` (test/github-issues/3246/repository/OrderRepository.ts:5) — 1 caller; tests: `test/github-issues/3246/issue-3246.ts`
+- `BrokerRepository` (test/github-issues/3246/repository/BrokerRepository.ts:5) — 1 caller; tests: `test/github-issues/3246/issue-3246.ts`
+- `save` (src/driver/sqljs/SqljsDriver.ts:152) — 2 callers in `src/driver/sqljs/SqljsDriver.ts`, `src/entity-manager/SqljsEntityManager.ts`; no tests found within 3 caller hops
+- `TreeRepository` (src/repository/TreeRepository.ts:15) — 15 callers in `src/data-source/DataSource.ts`, `src/entity-manager/EntityManager.ts`, `src/globals.ts`, `src/repository/AbstractRepository.ts`; tests: `test/functional/connection/connection.ts`, `test/github-issues/2518/issue-2518.ts`, `test/github-issues/7155/issue-7155.ts`, `test/github-issues/8556/issue-8556.ts`
+
+**Relationships**
+
+**extends:**
+- OrderRepository → AbstractRepository
+- BrokerRepository → AbstractRepository
+- TreeRepository → Repository
+- MongoRepository → Repository
+- PostRepository → AbstractRepository
+- SqljsDriver → AbstractSqliteDriver
+- SqljsEntityManager → EntityManager
+
+**references:**
+- OrderRepository → Order
+- OrderRepository → AbstractRepository
+- createOrder → Order
+- AbstractRepository → ObjectLiteral
+- BrokerRepository → AbstractRepository
+- PostRepository → AbstractRepository
+- getCustomRepository → AbstractRepository
+- createQueryBuilderFor → SelectQueryBuilder
+- createQueryBuilderFor → ObjectLiteral
+- createQueryBuilderFor → ObjectType
+- ... and 85 more
+
+**calls:**
+- createQueryBuilderFor → createQueryBuilder
+- createQueryBuilderFor → getRepositoryFor
+- createQueryBuilder → createQueryBuilder
+- createQueryBuilder → getRepository
+- createQueryBuilder → getCustomRepositoryTarget
+- getRepositoryFor → getRepository
+- getCustomRepositoryTarget → getMetadataArgsStorage
+- getTreeRepositoryFor → getTreeRepository
+- repository → getRepository
+- repository → getCustomRepositoryTarget
+- ... and 50 more
+
+**implements:**
+- SqljsDriver → Driver
+- AbstractSqliteDriver → Driver
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`test/github-issues/3246/repository/OrderRepository.ts`** — OrderRepository(class), createOrder(method), OrderRepository.ts(file)
+
+```typescript
+1	import { Order } from "../entity/Order"
+2	import { EntityRepository, AbstractRepository } from "../../../../src"
+3	
+4	@EntityRepository(Order)
+5	export class OrderRepository extends AbstractRepository<Order> {
+6	    async createOrder(order: Order) {
+7	        return this.repository.save(order)
+8	    }
+9	}
+```
+
+**`test/github-issues/3246/repository/BrokerRepository.ts`** — BrokerRepository(class), createBroker(method), BrokerRepository.ts(file)
+
+```typescript
+1	import { EntityRepository, AbstractRepository } from "../../../../src"
+2	import { Broker } from "../entity/Broker"
+3	
+4	@EntityRepository(Broker)
+5	export class BrokerRepository extends AbstractRepository<Broker> {
+6	    async createBroker(broker: Broker) {
+7	        return this.repository.save(broker)
+8	    }
+9	}
+```
+
+**`src/repository/MongoRepository.ts`** — references(references), calls(calls), ObjectLiteral(references), overrides(overrides), find(method), findOneByOrFail(method), createCursor(method), createEntityCursor(method), aggregateEntity(method), deleteMany(method), +10 more
+
+```typescript
+88	    /**
+89	     * Finds entities that match given find options or conditions.
+90	     */
+91	    find(
+92	        options?:
+93	            | FindManyOptions<Entity>
+94	            | Partial<Entity>
+95	            | FilterOperators<Entity>,
+96	    ): Promise<Entity[]> {
+97	        return this.manager.find(this.metadata.target, options)
+98	    }
+99	
+100	    /**
+101	     * Finds entities that match given find options or conditions.
+
+... (gap) ...
+
+181	     * Finds first entity that matches given where condition.
+182	     * If entity was not found in the database - rejects with error.
+183	     */
+184	    async findOneByOrFail(where: any): Promise<Entity> {
+185	        return this.manager.findOneByOrFail(this.metadata.target, where)
+186	    }
+187	
+188	    /**
+189	     * Creates a cursor for a query that can be used to iterate over results from MongoDB.
+190	     */
+191	    createCursor<T = any>(query?: Filter<Entity>): FindCursor<T> {
+192	        return this.manager.createCursor(this.metadata.target, query)
+193	    }
+194	
+195	    /**
+196	     * Creates a cursor for a query that can be used to iterate over results from MongoDB.
+197	     * This returns modified version of cursor that transforms each result into Entity model.
+198	     */
+199	    createEntityCursor(query?: Filter<Entity>): FindCursor<Entity> {
+200	        return this.manager.createEntityCursor(this.metadata.target, query)
+201	    }
+202	
+203	    /**
+204	     * Execute an aggregation framework pipeline against the collection.
+
+... (gap) ...
+
+218	     * Execute an aggregation framework pipeline against the collection.
+219	     * This returns modified version of cursor that transforms each result into Entity model.
+220	     */
+221	    aggregateEntity(
+222	        pipeline: ObjectLiteral[],
+223	        options?: AggregateOptions,
+224	    ): AggregationCursor<Entity> {
+225	        return this.manager.aggregateEntity(
+226	            this.metadata.target,
+227	            pipeline,
+228	            options,
+229	        )
+230	    }
+231	    /**
+232	     * Perform a bulkWrite operation without a fluent API.
+233	     */
+
+... (gap) ...
+
+295	    /**
+296	     * Delete multiple documents on MongoDB.
+297	     */
+298	    deleteMany(
+299	        query: ObjectLiteral,
+300	        options?: DeleteOptions,
+301	    ): Promise<DeleteResult> {
+302	        return this.manager.deleteMany(this.metadata.tableName, query, options)
+303	    }
+304	
+305	    /**
+306	     * Delete a document on MongoDB.
+
+... (gap) ...
+
+345	    /**
+346	     * Drops all indexes from the collection.
+347	     */
+348	    dropCollectionIndexes(): Promise<any> {
+349	        return this.manager.dropCollectionIndexes(this.metadata.tableName)
+350	    }
+351	
+352	    /**
+353	     * Find a document and delete it in one atomic operation, requires a write lock for the duration of the operation.
+354	     */
+355	    findOneAndDelete(
+356	        query: ObjectLiteral,
+357	        options?: FindOneAndDeleteOptions,
+358	    ): Promise<Document | null> {
+359	        return this.manager.findOneAndDelete(
+360	            this.metadata.tableName,
+361	            query,
+362	            options,
+363	        )
+364	    }
+365	
+366	    /**
+367	     * Find a document and replace it in one atomic operation, requires a write lock for the duration of the operation.
+
+... (gap) ...
+
+398	    /**
+399	     * Retrieve all the indexes on the collection.
+400	     */
+401	    collectionIndexes(): Promise<any> {
+402	        return this.manager.collectionIndexes(this.metadata.tableName)
+403	    }
+404	
+405	    /**
+406	     * Retrieve all the indexes on the collection.
+
+... (gap) ...
+
+435	    /**
+436	     * Initiate a Out of order batch write operation. All operations will be buffered into insert/update/remove commands executed out of order.
+437	     */
+438	    initializeUnorderedBulkOp(
+439	        options?: BulkWriteOptions,
+440	    ): UnorderedBulkOperation {
+441	        return this.manager.initializeUnorderedBulkOp(
+442	            this.metadata.tableName,
+443	            options,
+444	        )
+445	    }
+446	
+447	    /**
+448	     * Inserts an array of documents into MongoDB.
+449	     */
+450	    insertMany(
+451	        docs: ObjectLiteral[],
+452	        options?: BulkWriteOptions,
+453	    ): Promise<InsertManyResult<Document>> {
+454	        return this.manager.insertMany(this.metadata.tableName, docs, options)
+455	    }
+456	
+457	    /**
+458	     * Inserts a single document into MongoDB.
+459	     */
+460	    insertOne(
+461	        doc: ObjectLiteral,
+462	        options?: InsertOneOptions,
+463	    ): Promise<InsertOneResult> {
+464	        return this.manager.insertOne(this.metadata.tableName, doc, options)
+465	    }
+466	
+467	    /**
+468	     * Returns if the collection is a capped collection.
+469	     */
+470	    isCapped(): Promise<any> {
+471	        return this.manager.isCapped(this.metadata.tableName)
+472	    }
+473	
+474	    /**
+475	     * Get the list of all indexes information for the collection.
+476	     */
+477	    listCollectionIndexes(options?: ListIndexesOptions): ListIndexesCursor {
+478	        return this.manager.listCollectionIndexes(
+479	            this.metadata.tableName,
+480	            options,
+481	        )
+482	    }
+483	
+484	    /**
+485	     * Reindex all indexes on the collection Warning: reIndex is a blocking operation (indexes are rebuilt in the foreground) and will be slow for large collections.
+486	     */
+487	    rename(
+488	        newName: string,
+489	        options?: { dropTarget?: boolean },
+490	    ): Promise<Collection<Document>> {
+491	        return this.manager.rename(this.metadata.tableName, newName, options)
+492	    }
+493	
+494	    /**
+495	     * Replace a document on MongoDB.
+
+... (gap) ...
+
+517	    /**
+518	     * Update multiple documents on MongoDB.
+519	     */
+520	    updateMany(
+521	        query: ObjectLiteral,
+522	        update: UpdateFilter<Document>,
+523	        options?: UpdateOptions,
+524	    ): Promise<Document | UpdateResult> {
+525	        return this.manager.updateMany(
+526	            this.metadata.tableName,
+527	            query,
+528	            update,
+529	            options,
+530	        )
+531	    }
+532	
+533	    /**
+534	     * Update a single document on MongoDB.
+```
+
+**`src/repository/AbstractRepository.ts`** — treeRepository(method), getRepositoryFor(method), AbstractRepository(class), createQueryBuilderFor(method), createQueryBuilder(method), getCustomRepositoryTarget(method), getTreeRepositoryFor(method), repository(method), AbstractRepository.ts(file), manager(property)
+
+```typescript
+1	import { ObjectLiteral } from "../common/ObjectLiteral"
+2	import { EntityManager } from "../entity-manager/EntityManager"
+3	import { Repository } from "./Repository"
+4	import { TreeRepository } from "./TreeRepository"
+5	import { EntityTarget } from "../common/EntityTarget"
+6	import { ObjectType } from "../common/ObjectType"
+7	import { CustomRepositoryDoesNotHaveEntityError } from "../error/CustomRepositoryDoesNotHaveEntityError"
+8	import { getMetadataArgsStorage } from "../globals"
+9	import { CustomRepositoryNotFoundError } from "../error/CustomRepositoryNotFoundError"
+10	import { SelectQueryBuilder } from "../query-builder/SelectQueryBuilder"
+11	
+12	/**
+13	 * Provides abstract class for custom repositories that do not inherit from original orm Repository.
+14	 * Contains all most-necessary methods to simplify code in the custom repository.
+15	 * All methods are protected thus not exposed and it allows to create encapsulated custom repository.
+16	 *
+17	 * @deprecated use Repository.extend function to create a custom repository
+18	 */
+19	export class AbstractRepository<Entity extends ObjectLiteral> {
+20	    // -------------------------------------------------------------------------
+21	    // Protected Methods Set Dynamically
+22	    // -------------------------------------------------------------------------
+23	
+24	    /**
+25	     * Gets entity manager that allows to perform repository operations with any entity.
+26	     */
+27	    protected manager: EntityManager
+28	
+29	    // -------------------------------------------------------------------------
+30	    // Protected Accessors
+31	    // -------------------------------------------------------------------------
+32	
+33	    /**
+34	     * Gets the original ORM repository for the entity that is managed by this repository.
+35	     * If current repository does not manage any entity, then exception will be thrown.
+36	     */
+37	    protected get repository(): Repository<Entity> {
+38	        const target = this.getCustomRepositoryTarget(this as any)
+39	        if (!target)
+40	            throw new CustomRepositoryDoesNotHaveEntityError(this.constructor)
+41	
+42	        return this.manager.getRepository<Entity>(target)
+43	    }
+44	
+45	    /**
+46	     * Gets the original ORM tree repository for the entity that is managed by this repository.
+47	     * If current repository does not manage any entity, then exception will be thrown.
+48	     */
+49	    protected get treeRepository(): TreeRepository<Entity> {
+50	        const target = this.getCustomRepositoryTarget(this as any)
+51	        if (!target)
+52	            throw new CustomRepositoryDoesNotHaveEntityError(this.constructor)
+53	
+54	        return this.manager.getTreeRepository<Entity>(target)
+55	    }
+56	
+57	    // -------------------------------------------------------------------------
+58	    // Protected Methods
+59	    // -------------------------------------------------------------------------
+60	
+61	    /**
+62	     * Creates a new query builder for the repository's entity that can be used to build a SQL query.
+63	     * If current repository does not manage any entity, then exception will be thrown.
+64	     */
+65	    protected createQueryBuilder(alias: string): SelectQueryBuilder<Entity> {
+66	        const target = this.getCustomRepositoryTarget(this.constructor)
+67	        if (!target)
+68	            throw new CustomRepositoryDoesNotHaveEntityError(this.constructor)
+69	
+70	        return this.manager
+71	            .getRepository<Entity>(target)
+72	            .createQueryBuilder(alias)
+73	    }
+74	
+75	    /**
+76	     * Creates a new query builder for the given entity that can be used to build a SQL query.
+77	     */
+78	    protected createQueryBuilderFor<T extends ObjectLiteral>(
+79	        entity: ObjectType<T>,
+80	        alias: string,
+81	    ): SelectQueryBuilder<T> {
+82	        return this.getRepositoryFor(entity).createQueryBuilder(alias)
+83	    }
+84	
+85	    /**
+86	     * Gets the original ORM repository for the given entity class.
+87	     */
+88	    protected getRepositoryFor<T extends ObjectLiteral>(
+89	        entity: ObjectType<T>,
+90	    ): Repository<T> {
+91	        return this.manager.getRepository(entity)
+92	    }
+93	
+94	    /**
+95	     * Gets the original ORM tree repository for the given entity class.
+96	     */
+97	    protected getTreeRepositoryFor<T extends ObjectLiteral>(
+98	        entity: ObjectType<T>,
+99	    ): TreeRepository<T> {
+100	        return this.manager.getTreeRepository(entity)
+101	    }
+102	
+103	    // -------------------------------------------------------------------------
+104	    // Private Methods
+105	    // -------------------------------------------------------------------------
+106	
+107	    /**
+108	     * Gets custom repository's managed entity.
+109	     * If given custom
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

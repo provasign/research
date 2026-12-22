@@ -180,6 +180,24 @@ ARMS = {
         "allowed": _EDIT_AND_BUILD,
         "mcp": "__worktree__",
     },
+    # Follow-ups to the 2026-12-21 runs (2026-12-22, Topo: "address these").
+    # spannercg_tools_forced: the forced arm with SpannerCG's callers and impact
+    # MCP tools switched on next to explore (SPANNERCG_MCP_TOOLS; its default
+    # exposes explore only). They are the tools shaped for "what breaks if I
+    # change X" questions.
+    "spannercg_tools_forced": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": "__worktree__",
+    },
+    # spannercg_plugin: SpannerCG's Claude Code plugin (its skill and MCP server)
+    # in place of `spannercg install` (no CLAUDE.md, no prompt hook). Nothing is
+    # forced. See run_e2e._spannercg_setup.
+    "spannercg_plugin": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": "__worktree__",
+    },
     # prism_init plus a harness hook denying grep/rg/find and Grep/Glob with a
     # pointer to prism search (2026-10-11, Topo: "force prism on this").
     "prism_forced": {
