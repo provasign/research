@@ -17,7 +17,7 @@ transcript is in this folder).
 | Run 1: same tasks, SpannerCG with a graph-first prompt line | 1.00 | | 1.05x (graph used in 4 of 10 cells) |
 | Run 4: same tasks, SpannerCG's Claude Code plugin | 1.00 | | 1.03x (graph used in 3 of 10 cells) |
 | Run 3: 9 change-impact questions, SpannerCG as installed | 1.00 | 0.82x | 1.12x (graph used in 0 of 9 cells) |
-| Run 3: same questions, SpannerCG's Claude Code plugin | 1.00 | | 1.16x (graph used in 0 of 9 cells) |
+| Run 3: same questions, SpannerCG's Claude Code plugin (its skill barred by the task prompt, see run 3) | 1.00 | | 1.16x (graph used in 0 of 9 cells) |
 | Run 2: same questions, SpannerCG forced (search blocked), `explore` only | 1.00 | | **3.64x** |
 | Run 3: same questions, forced, with its `callers` and `impact` tools switched on | 1.00 | | **2.27x** |
 
@@ -40,8 +40,10 @@ where the graph was never called.
 - **Told to use the graph first, the agent called it once on the small tasks and not at all on the large
   ones**, and cost rose to 1.05x native. On the four tasks where it did call the graph, cost was 1.08x-1.39x
   native.
-- **With the plugin instead of the installer** (run 4, run 3), the result is the same: the skill is listed
-  and never invoked, the graph is called in 3 of 19 cells, and cost is 1.03x and 1.16x native.
+- **With the plugin instead of the installer** (run 4, run 3), the result is the same: the graph is called
+  in 3 of 19 cells, and cost is 1.03x and 1.16x native. On the change tasks the skill is listed and never
+  invoked. On the impact questions the task prompt rules skills out (see run 3), so that half tests only
+  the plugin's MCP server and its instructions.
 - **On the change-impact questions, as installed and not forced** (run 3), the agent never called the graph
   and cost 1.12x native.
 - **Forced, with SpannerCG's `callers` and `impact` tools switched on** (run 3; they are off by default),
@@ -68,7 +70,7 @@ saving did not appear, and where the graph was used, cost went up.
 | SpannerCG | `@google-cloud/spannercg` 0.1.19 (npm), repository commit `0be8aa4`, run on Node 26 |
 | SpannerCG backend | local store (`.spannercg/` in the checkout); no Spanner instance. Checked against Spanner Omni afterwards: same answers (see below) |
 | SCIP indexes for SpannerCG | `scip-go` 0.2.10, `scip-python` 0.6.8, `scip-typescript` 0.6.2, `scip-java` 0.12.3; every source document covered on every repository (index output kept per cell in `results.json`, `spannercg_index`) |
-| Prism | v2.14.0, CLI only (no MCP), installed by `prism init` with its CLI steering |
+| Prism | v2.14.0, CLI only (no MCP). Installed by `prism init`; the steering text is the harness's CLI wording, not the block `prism init --interface cli` ships (see Prism setup notes) |
 | Native | Claude Code with no context tool and no steering files |
 
 ### SpannerCG setup, and every way it differs from a default install
@@ -201,6 +203,13 @@ lists MCP calls by tool, and `spannercg` shell commands as "shell".
 | `guava-forwarding-delegate` | 325 | R 0.97 / P 1.00, $0.5114 (4.12x), graph: 1 callers, 1 impact, 1 explore, 5 shell | R 1.00 / P 1.00, $0.3877 (3.12x), graph: 0 | R 1.00 / P 1.00, $0.3185 (2.56x), graph: 0 |
 | **total task cost** | | **$2.361** (**2.27x**) | **$1.203** (**1.16x**) | **$1.161** (**1.12x**) |
 
+- **Limit of the plugin arm on these questions.** The impact suite's prompt, the same for every arm, says
+  "Do not use the network, other repository copies, benchmark files, git history, saved answers, memory,
+  skills, or delegated agents." The plugin's steering is a skill, so in this run the agent could not use
+  it (one session says so: "the instructions rule out skills and memory"). What remained of the plugin is
+  its MCP server, whose instructions still say "Use `spannercg_explore` BEFORE `Read` or `Grep`", with the
+  tool resident. Run 4's prompt has no such line; there the skill was listed and not invoked in 10 of 10
+  sessions, and the graph was called in 3. The installer arm has no skill and is not affected.
 - The plugin and as-installed arms never called the graph; they are grep sessions with SpannerCG's startup
   on top, and their differences from native are agent variance. On `guava-forwarding-delegate` the native
   cell stopped early (R 0.17) at low cost, which makes every other arm's ratio on that task look high.
@@ -294,6 +303,16 @@ against 3.64x), but an agent has to pick the right name and depth and still filt
 `omni-check/ceiling.txt`.
 
 ## Prism setup notes
+
+- **Deviation from a default install: the steering text.** The `prism_cli` arm runs
+  `prism init --harness claude --yes` and `prism index`, removes `.mcp.json`, and replaces the steering
+  block `prism init` wrote in `CLAUDE.md` with the harness's own CLI wording (`CLI_STEERING` in
+  `runners/run_e2e.py`; the text is in every Prism transcript). That wording is Prism's MCP steering block
+  with the MCP route replaced by shell commands. It is not the block `prism init --interface cli` writes.
+  Both tell the agent to run `prism change-impact` first on a rename or signature change; the shipped CLI
+  block states it as "MUST" and the harness block does not. The shipped CLI block was not run on these
+  beds, so the Prism figures here are for the harness wording. SpannerCG ran with the steering its
+  installer and plugin ship, plus the deviations listed under Setup.
 
 - On grafana, `prism index` reports name-based gaps in the frontend TypeScript (dependencies not
   installed) and one Go build-tool package (`pkg/build/daggerbuild/msi`). Neither is code the two grafana
