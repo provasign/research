@@ -1,0 +1,327 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Dynamic-dispatch links among your symbols**
+(synthesized — the indirect hops grep/Read would reconstruct; the `@file:line` is the wiring site)
+
+- Route → Route   [dynamic: interface → impl @mux.go:278]
+- With → With   [dynamic: interface → impl @mux.go:242]
+
+> Full source for these symbols is below — the call flow among them, followed by their bodies.
+**Exploration: CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG (.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with the symbols you are about to change or a natural-language question: one call returns their verbatim line-numbered source, the call paths between them and their blast-radius dependents. Treat returned source as already read; reach for grep or Read only for what the response omitted.
+
+ISSUE:
+The method `Match` on the `chi.Routes` interface (chi.go) is ambiguous next to the other `Match` methods in the codebase. Rename `Routes.Match` to `MatchRoute`. The rename must cover the interface declaration, every type that implements it, and every call site, including tests and the middleware package. Other methods, functions or strings named `Match` (for example the header-pattern matching in the middleware package) are unrelated and must not be renamed. Behavior must not change: the project must still build and its tests must pass.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 34 symbols across 2 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `Route` (middleware/route_headers.go:48) — 1 caller; tests: `middleware/route_headers_test.go`
+- `Routes` (mux.go:358) — 2 callers in `chi.go`; tests: `tree_test.go`
+- `Routes` (_examples/todos-resource/todos.go:12) — 1 caller in `_examples/todos-resource/main.go`; no tests found within 3 caller hops
+- `Routes` (chi.go:121) — 9 callers in `tree.go`, `chi.go`, `mux.go`, `context.go`; tested via callers: `mux_test.go`, `tree_test.go` +5
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`chi.go`** — Routes(interface), Routes(method), Router(interface), Mount(method), MethodNotAllowed(method), +18 more
+
+```go
+1	// Package chi is a small, idiomatic and composable router for building HTTP services.
+2	//
+3	// chi supports the four most recent major versions of Go.
+4	//
+5	// # Example
+6	//
+7	//	package main
+8	//
+9	//	import (
+10	//		"net/http"
+11	//
+12	//		"github.com/go-chi/chi/v5"
+13	//		"github.com/go-chi/chi/v5/middleware"
+14	//	)
+15	//
+16	//	func main() {
+17	//		r := chi.NewRouter()
+18	//		r.Use(middleware.Logger)
+19	//		r.Use(middleware.Recoverer)
+20	//
+21	//		r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+22	//			w.Write([]byte("root."))
+23	//		})
+24	//
+25	//		http.ListenAndServe(":3333", r)
+26	//	}
+27	//
+28	// See [github.com/go-chi/chi/v5/_examples] for more in-depth examples.
+29	//
+30	// # URL patterns
+31	//
+32	// URL patterns allow for easy matching of path components in HTTP
+33	// requests. The matching components can then be accessed using
+34	// [chi.URLParam](). All patterns must begin with a slash.
+35	//
+36	// A simple named placeholder {name} matches any sequence of characters
+37	// up to the next / or the end of the URL. Trailing slashes on paths must
+38	// be handled explicitly.
+39	//
+40	// A placeholder with a name followed by a colon allows a regular
+41	// expression match, for example {number:\\d+}. The regular expression
+42	// syntax is Go's normal [regexp] RE2 syntax (see [regexp/syntax]), except
+43	// that / will never be matched. An anonymous regexp pattern is allowed, using
+44	// an empty string before the colon in the placeholder, such as {:\\d+}.
+45	//
+46	// The special placeholder of asterisk (*) matches the rest of the requested
+47	// URL. Any trailing characters in the pattern are ignored. This is the only
+48	// placeholder which will match / characters.
+49	//
+50	// Examples:
+51	//
+52	//	"/user/{name}" matches "/user/jsmith" but not "/user/jsmith/info" or "/user/jsmith/"
+53	//	"/user/{name}/info" matches "/user/jsmith/info"
+54	//	"/page/*" matches "/page/intro/latest"
+55	//	"/page/{other}/latest" also matches "/page/intro/latest"
+56	//	"/date/{yyyy:\\d\\d\\d\\d}/{mm:\\d\\d}/{dd:\\d\\d}" matches "/date/2017/04/01"
+57	package chi
+58	
+59	import "net/http"
+60	
+61	// NewRouter returns a new Mux object that implements the Router interface.
+62	func NewRouter() *Mux {
+63		return NewMux()
+64	}
+65	
+66	// Router consisting of the core routing methods used by chi's Mux,
+67	// using only the standard net/http.
+68	type Router interface {
+69		http.Handler
+70		Routes
+71	
+72		// Use appends one or more middlewares onto the Router stack.
+73		Use(middlewares ...func(http.Handler) http.Handler)
+74	
+75		// With adds inline middlewares for an endpoint handler.
+76		With(middlewares ...func(http.Handler) http.Handler) Router
+77	
+78		// Group adds a new inline-Router along the current routing
+79		// path, with a fresh middleware stack for the inline-Router.
+80		Group(fn func(r Router)) Router
+81	
+82		// Route mounts a sub-Router along a `pattern` string.
+83		Route(pattern string, fn func(r Router)) Router
+84	
+85		// Mount attaches another http.Handler along ./pattern/*
+86		Mount(pattern string, h http.Handler)
+87	
+88		// Handle and HandleFunc adds routes for `pattern` that matches
+89		// all HTTP methods.
+90		Handle(pattern string, h http.Handler)
+91		HandleFunc(pattern string, h http.HandlerFunc)
+92	
+93		// Method and MethodFunc adds routes for `pattern` that matches
+94		// the `method` HTTP method.
+95		Method(method, pattern string, h http.Handler)
+96		MethodFunc(method, pattern string, h http.HandlerFunc)
+97	
+98		// HTTP-method routing along `pattern`
+99		Connect(pattern string, h http.HandlerFunc)
+100		Delete(pattern string, h http.HandlerFunc)
+101		Get(pattern string, h http.HandlerFunc)
+102		Head(pattern string, h http.HandlerFunc)
+103		Options(pattern string, h http.HandlerFunc)
+104		Patch(pattern string, h http.HandlerFunc)
+105		Post(pattern string, h http.HandlerFunc)
+106		Put(pattern string, h http.HandlerFunc)
+107		Query(pattern string, h http.HandlerFunc)
+108		Trace(pattern string, h http.HandlerFunc)
+109	
+110		// NotFound defines a handler to respond whenever a route could
+111		// not be found.
+112		NotFound(h http.HandlerFunc)
+113	
+114		// MethodNotAllowed defines a handler to respond whenever a method is
+115		// not allowed.
+116		MethodNotAllowed(h http.HandlerFunc)
+117	}
+118	
+119	// Routes interface adds two methods for router traversal, which is also
+120	// used by the `docgen` subpackage to generation documentation for Routers.
+121	type Routes interface {
+122		// Routes returns the routing tree in an easily traversable structure.
+123		Routes() []Route
+124	
+125		// Middlewares returns the list of middlewares in use by the router.
+126		Middlewares() Middlewares
+127	
+128		// Match searches the routing tree for a handler that matches
+129		// the method/path - similar to routing a http request, but without
+130		// executing the handler thereafter.
+131		Match(rctx *Context, method, path string) bool
+132	
+133		// Find searches the routing tree for the pattern that matches
+134		// the method/path.
+135		Find(rctx *Context, method, path string) string
+136	}
+137	
+138	// Middlewares type is a slice of standard middleware handlers with methods
+139	// to compose middleware chains and http.Handler's.
+140	type Middlewares []func(http.Handler) http.Handler
+```
+
+**`middleware/route_headers.go`** — Route(method), Match(method), HeaderRouter(type_alias), NewPattern(function), HeaderRoute(struct), +6 more
+
+```go
+1	package middleware
+2	
+3	import (
+4		"net/http"
+5		"strings"
+6	)
+7	
+8	// RouteHeaders is a neat little header-based router that allows you to direct
+9	// the flow of a request through a middleware stack based on a request header.
+10	//
+11	// For example, lets say you'd like to setup multiple routers depending on the
+12	// request Host header, you could then do something as so:
+13	//
+14	//	r := chi.NewRouter()
+15	//	rSubdomain := chi.NewRouter()
+16	//	r.Use(middleware.RouteHeaders().
+17	//		Route("Host", "example.com", middleware.New(r)).
+18	//		Route("Host", "*.example.com", middleware.New(rSubdomain)).
+19	//		Handler)
+20	//	r.Get("/", h)
+21	//	rSubdomain.Get("/", h2)
+22	//
+23	// Another example, imagine you want to setup multiple CORS handlers, where for
+24	// your origin servers you allow authorized requests, but for third-party public
+25	// requests, authorization is disabled.
+26	//
+27	//	r := chi.NewRouter()
+28	//	r.Use(middleware.RouteHeaders().
+29	//		Route("Origin", "https://app.skyweaver.net", cors.Handler(cors.Options{
+30	//			AllowedOrigins:   []string{"https://api.skyweaver.net"},
+31	//			AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+32	//			AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+33	//			AllowCredentials: true, // <----------<<< allow credentials
+34	//		})).
+35	//		Route("Origin", "*", cors.Handler(cors.Options{
+36	//			AllowedOrigins:   []string{"*"},
+37	//			AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+38	//			AllowedHeaders:   []string{"Accept", "Content-Type"},
+39	//			AllowCredentials: false, // <----------<<< do not allow credentials
+40	//		})).
+41	//		Handler)
+42	func RouteHeaders() HeaderRouter {
+43		return HeaderRouter{}
+44	}
+45	
+46	type HeaderRouter map[string][]HeaderRoute
+47	
+48	func (hr HeaderRouter) Route(header, match string, middlewareHandler func(next http.Handler) http.Handler) HeaderRouter {
+49		header = strings.ToLower(header)
+50		k := hr[header]
+51		if k == nil {
+52			hr[header] = []HeaderRoute{}
+53		}
+54		hr[header] = append(hr[header], HeaderRoute{MatchOne: NewPattern(match), Middleware: middlewareHandler})
+55		return hr
+56	}
+57	
+58	func (hr HeaderRouter) RouteAny(header string, match []string, middlewareHandler func(next http.Handler) http.Handler) HeaderRouter {
+59		header = strings.ToLower(header)
+60		k := hr[header]
+61		if k == nil {
+62			hr[header] = []HeaderRoute{}
+63		}
+64		patterns := []Pattern{}
+65		for _, m := range match {
+66			patterns = append(patterns, NewPattern(m))
+67		}
+68		hr[header] = append(hr[header], HeaderRoute{MatchAny: patterns, Middleware: middlewareHandler})
+69		return hr
+70	}
+71	
+72	func (hr HeaderRouter) RouteDefault(handler func(next http.Handler) http.Handler) HeaderRouter {
+73		hr["*"] = []HeaderRoute{{Middleware: handler}}
+74		return hr
+75	}
+76	
+77	func (hr HeaderRouter) Handler(next http.Handler) http.Handler {
+78		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+79			if len(hr) == 0 {
+80				// skip if no routes set
+81				next.ServeHTTP(w, r)
+82				return
+83			}
+84	
+85			// find first matching header route, and continue
+86			for header, matchers := range hr {
+87				headerValue := r.Header.Get(header)
+88				if headerValue == "" {
+89					continue
+90				}
+91				headerValue = strings.ToLower(headerValue)
+92				for _, matcher := range matchers {
+93					if matcher.IsMatch(headerValue) {
+94						matcher.Middleware(next).ServeHTTP(w, r)
+95						return
+96					}
+97				}
+98			}
+99	
+100			// if no match, check for "*" default route
+101			matcher, ok := hr["*"]
+102			if !ok || matcher[0].Middleware == nil {
+103				next.ServeHTTP(w, r)
+104				return
+105			}
+106			matcher[0].Middleware(next).ServeHTTP(w, r)
+107		})
+108	}
+109	
+110	type HeaderRoute struct {
+111		Middleware func(next http.Handler) http.Handler
+112		MatchOne   Pattern
+113		MatchAny   []Pattern
+114	}
+115	
+116	func (r HeaderRoute) IsMatch(value string) bool {
+117		if len(r.MatchAny) > 0 {
+118			for _, m := range r.MatchAny {
+119				if m.Match(value) {
+120					return true
+121				}
+122			}
+123		} else if r.MatchOne.Match(value) {
+124			return true
+125		}
+126		return false
+127	}
+128	
+129	type Pattern struct {
+130		prefix   string
+131		suffix   string
+132		wildcard bool
+133	}
+134	
+135	func NewPattern(value string) Pattern {
+136		p := Pattern{}
+137		p.prefix, p.suffix, p.wildcard = strings.Cut(value, "*")
+138		return p
+139	}
+140	
+141	func (p Pattern) Match(v string) bool {
+142		if !p.wildcard {
+143			return p.prefix == v
+144		}
+145		return len(v) >= len(p.prefix+p.suffix) && strings.HasPrefix(v, p.prefix) && strings.HasSuffix(v, p.suffix)
+146	}
+```
+
+
+... (output truncated to budget; the source above is complete and verbatim — treat it as already Read. For any area not covered, run another spannercg_explore with the specific names — do NOT Read these files.)
+</spannercg_context>

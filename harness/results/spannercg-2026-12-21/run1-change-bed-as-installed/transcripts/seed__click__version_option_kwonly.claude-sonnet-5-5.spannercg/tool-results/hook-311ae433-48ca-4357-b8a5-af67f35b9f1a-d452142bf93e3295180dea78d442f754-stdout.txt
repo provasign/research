@@ -1,0 +1,322 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: 
+
+ISSUE:
+`click.version_option(version=None, *param_decls, ...)` takes the version string as its first positional argument, so `@click.version_option("--version", "-V")` silently uses "--version" as the version. Make `version` keyword-only: `version_option(*param_decls, version=None, package_name=None, prog_name=None, message=None, **kwargs)`, so every positional argument is an option name. Update every caller that passes the version positionally.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 53 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `version_option` (src/click/decorators.py:421) — 4 callers in `src/click/__init__.py`; tests: `tests/test_basic.py`
+- `argument` (src/click/decorators.py:324) — 87 callers in `src/click/__init__.py`; tests: `tests/test_arguments.py`, `tests/test_basic.py`, `tests/test_formatting.py`, `tests/test_utils/test_open_file.py` +9
+- `option` (src/click/decorators.py:352) — 166 callers in `src/click/decorators.py`, `src/click/__init__.py`; tests: `tests/test_options.py`, `tests/test_termui.py`, `tests/test_defaults.py`, `tests/test_arguments.py` +10
+- `Source` (tests/test_defaults.py:281) — 1 caller; tests: `tests/test_defaults.py`
+- `CustomArgument` (tests/test_options.py:1250) — 1 caller; tests: `tests/test_options.py`
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/click/decorators.py`** — FC(references), references(references), Argument(references), decorator(function), calls(calls), +6 more
+
+```python
+22	R = t.TypeVar("R")
+23	T = t.TypeVar("T")
+24	_AnyCallable = t.Callable[..., t.Any]
+25	FC = t.TypeVar("FC", bound="_AnyCallable | Command")
+26	
+27	
+28	def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]:
+
+... (gap) ...
+
+135	
+136	# variant: no call, directly as decorator for a function.
+137	@t.overload
+138	def command(name: _AnyCallable) -> Command: ...
+139	
+140	
+141	# variant: with positional name and with positional or keyword cls argument:
+
+... (gap) ...
+
+321	        f.__click_params__.append(param)  # type: ignore
+322	
+323	
+324	def argument(
+325	    *param_decls: str, cls: type[Argument] | None = None, **attrs: t.Any
+326	) -> t.Callable[[FC], FC]:
+327	    """Attaches an argument to the command.  All positional arguments are
+328	    passed as parameter declarations to :class:`Argument`; all keyword
+329	    arguments are forwarded unchanged (except ``cls``).
+330	    This is equivalent to creating an :class:`Argument` instance manually
+331	    and attaching it to the :attr:`Command.params` list.
+332	
+333	    For the default argument class, refer to :class:`Argument` and
+334	    :class:`Parameter` for descriptions of parameters.
+335	
+336	    :param cls: the argument class to instantiate.  This defaults to
+337	                :class:`Argument`.
+338	    :param param_decls: Passed as positional arguments to the constructor of
+339	        ``cls``.
+340	    :param attrs: Passed as keyword arguments to the constructor of ``cls``.
+341	    """
+342	    if cls is None:
+343	        cls = Argument
+344	
+345	    def decorator(f: FC) -> FC:
+346	        _param_memo(f, cls(param_decls, **attrs))
+347	        return f
+348	
+349	    return decorator
+350	
+351	
+352	def option(
+353	    *param_decls: str, cls: type[Option] | None = None, **attrs: t.Any
+354	) -> t.Callable[[FC], FC]:
+355	    """Attaches an option to the command.  All positional arguments are
+356	    passed as parameter declarations to :class:`Option`; all keyword
+357	    arguments are forwarded unchanged (except ``cls``).
+358	    This is equivalent to creating an :class:`Option` instance manually
+359	    and attaching it to the :attr:`Command.params` list.
+360	
+361	    For the default option class, refer to :class:`Option` and
+362	    :class:`Parameter` for descriptions of parameters.
+363	
+364	    :param cls: the option class to instantiate.  This defaults to
+365	                :class:`Option`.
+366	    :param param_decls: Passed as positional arguments to the constructor of
+367	        ``cls``.
+368	    :param attrs: Passed as keyword arguments to the constructor of ``cls``.
+369	    """
+370	    if cls is None:
+371	        cls = Option
+372	
+373	    def decorator(f: FC) -> FC:
+374	        _param_memo(f, cls(param_decls, **attrs))
+375	        return f
+376	
+377	    return decorator
+378	
+379	
+380	def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+```
+
+**`tests/test_options.py`** — command(calls), echo(calls), option(calls), cmd(function), cmd(calls), +24 more
+
+```python
+1246	    ) in result.output
+1247	
+1248	
+1249	def test_argument_custom_class(runner):
+1250	    class CustomArgument(click.Argument):
+1251	        def get_default(self, ctx, call=True):
+1252	            """a dumb override of a default value for testing"""
+1253	            return "I am a default"
+1254	
+1255	    @click.command()
+1256	    @click.argument("testarg", cls=CustomArgument, default="you won't see me")
+1257	    def cmd(testarg):
+1258	        click.echo(testarg)
+1259	
+1260	    result = runner.invoke(cmd)
+1261	    assert "I am a default" in result.output
+1262	    assert "you won't see me" not in result.output
+1263	
+1264	
+1265	def test_option_custom_class(runner):
+1266	    class CustomOption(click.Option):
+1267	        def get_help_record(self, ctx):
+1268	            """a dumb override of a help text for testing"""
+1269	            return ("--help", "I am a help text")
+1270	
+1271	    @click.command()
+1272	    @click.option("--testoption", cls=CustomOption, help="you won't see me")
+1273	    def cmd(testoption):
+1274	        click.echo(testoption)
+1275	
+1276	    result = runner.invoke(cmd, ["--help"])
+1277	    assert "I am a help text" in result.output
+1278	    assert "you won't see me" not in result.output
+1279	
+1280	
+1281	@pytest.mark.parametrize(
+
+... (gap) ...
+
+1290	        ("--req", {"is_flag": True, "required": True}, ["--req"]),
+1291	    ),
+1292	)
+1293	def test_option_custom_class_can_override_type_cast_value_and_never_sees_unset(
+1294	    runner, param_decl, option_kwargs, pass_argv
+1295	):
+1296	    """
+1297	    Test that overriding type_cast_value is supported
+1298	
+1299	    In particular, the option is never passed an UNSET sentinel value.
+1300	    """
+1301	
+1302	    class CustomOption(click.Option):
+1303	        def type_cast_value(self, ctx, value):
+1304	            assert value is not UNSET
+1305	            return value
+1306	
+1307	    @click.command()
+1308	    @click.option("myparam", param_decl, **option_kwargs, cls=CustomOption)
+1309	    def cmd(myparam):
+1310	        click.echo("ok")
+1311	
+1312	    result = runner.invoke(cmd, pass_argv)
+1313	    assert not result.exception
+1314	    assert result.exit_code == 0
+1315	
+1316	
+1317	def test_option_custom_class_reusable(runner):
+1318	    """Ensure we can reuse a custom class option. See Issue #926"""
+1319	
+1320	    class CustomOption(click.Option):
+1321	        def get_help_record(self, ctx):
+1322	            """a dumb override of a help text for testing"""
+1323	            return ("--help", "I am a help text")
+1324	
+1325	    # Assign to a variable to reuse the decorator.
+1326	    testoption = click.option("--testoption", cls=CustomOption, help="you won't see me")
+1327	
+1328	    @click.command()
+1329	    @testoption
+1330	    def cmd1(testoption):
+1331	        click.echo(testoption)
+1332	
+1333	    @click.command()
+1334	    @testoption
+1335	    def cmd2(testoption):
+1336	        click.echo(testoption)
+1337	
+1338	    # Both of the commands should have the --help option now.
+1339	    for cmd in (cmd1, cmd2):
+1340	        result = runner.invoke(cmd, ["--help"])
+1341	        assert "I am a help text" in result.output
+1342	        assert "you won't see me" not in result.output
+1343	
+1344	
+1345	@pytest.mark.parametrize("custom_class", (True, False))
+
+... (gap) ...
+
+2316	        ),
+2317	    ],
+2318	)
+2319	def test_duplicate_names_warning(runner, opts_one, opts_two):
+2320	    @click.command()
+2321	    @click.option(*opts_one)
+2322	    @click.option(*opts_two)
+2323	    def cli(one, two):
+2324	        pass
+2325	
+2326	    with pytest.warns(UserWarning):
+2327	        runner.invoke(cli, [])
+2328	
+2329	
+2330	OBJECT_SENTINEL = object()
+```
+
+**`tests/test_defaults.py`** — calls(calls), option(calls), ParameterSource(references), command(calls), Source(references), +12 more
+
+```python
+200	    assert ctx.lookup_default(key) == expected
+201	
+202	
+203	def test_lookup_default_callable_in_default_map(runner):
+204	    """A callable in ``default_map`` is invoked with ``call=True``
+205	    (the default) and returned as-is with ``call=False``.
+206	
+207	    Click uses both paths internally:
+208	    - ``get_default()`` passes ``call=False``,
+209	    - ``resolve_ctx()`` passes ``call=True``.
+210	    """
+211	    factory = lambda: "lazy-value"  # noqa: E731
+212	
+213	    # Unit-level: call=True invokes, call=False returns as-is.
+214	    cmd = click.Command("test")
+215	    ctx = click.Context(cmd)
+216	    ctx.default_map = {"name": factory}
+217	    assert ctx.lookup_default("name", call=True) == "lazy-value"
+218	    assert ctx.lookup_default("name", call=False) is factory
+219	
+220	    # Integration: the callable is invoked during value resolution.
+221	    @click.command()
+222	    @click.option("--name", default="original", show_default=True)
+223	    @click.pass_context
+224	    def cli(ctx, name):
+225	        click.echo(f"name={name!r}")
+226	
+227	    result = runner.invoke(cli, [], default_map={"name": factory})
+228	    assert not result.exception
+229	    assert "name='lazy-value'" in result.output
+230	
+231	    # Help rendering gets the callable via call=False, so it
+232	    # shows "(dynamic)" rather than invoking it.
+233	    result = runner.invoke(cli, ["--help"], default_map={"name": factory})
+234	    assert not result.exception
+235	    assert "(dynamic)" in result.output
+236	
+237	
+238	@pytest.mark.parametrize(
+
+... (gap) ...
+
+272	    assert f"source={expected_source}" in result.output
+273	
+274	
+275	def test_parameter_source_during_paramtype_convert(runner):
+276	    """``get_parameter_source()`` is available during ``ParamType.convert``.
+277	
+278	    Uses the reproducer from https://github.com/pallets/click/issues/3458.
+279	    """
+280	
+281	    class Source(click.ParamType):
+282	        name = "source"
+283	
+284	        def convert(self, value, param, ctx):
+285	            return {
+286	                "value": value,
+287	                "source": ctx.get_parameter_source(param.name),
+288	            }
+289	
+290	    @click.command()
+291	    @click.option("--default", type=Source(), default="/tmp/file")
+292	    @click.option("--nodefault", type=Source())
+293	    def cli(default, nodefault):
+294	        click.echo(f"default: {default}")
+295	        click.echo(f"nodefault: {nodefault}")
+296	
+297	    result = runner.invoke(cli, [])
+298	    assert not result.exception
+299	    assert "default: {'value': '/tmp/file', 'source': " in result.output
+300	    assert "'source': None}" not in result.output.split("default:")[1].split("\n")[0]
+301	    assert (
+302	        result.output == "default: {'value': '/tmp/file', 'source': "
+303	        f"{ParameterSource.DEFAULT!r}}}\nnodefault: None\n"
+304	    )
+305	
+306	    result = runner.invoke(cli, ["--default", "cli", "--nodefault", "also"])
+307	    assert not result.exception
+308	    assert (
+309	        "default: {'value': 'cli', 'source': "
+310	        f"{ParameterSource.COMMANDLINE!r}}}" in result.output
+311	    )
+312	    assert (
+313	        "nodefault: {'value': 'also', 'source': "
+314	        f"{ParameterSource.COMMANDLINE!r}}}" in result.output
+315	    )
+316	
+317	
+318	def test_parameter_source_during_eager_callback(runner):
+```
+
+
+> Some file sections were trimmed for size. For a specific symbol you still need, run another `spannercg_explore` (or `spannercg_node`) with its exact name — line-numbered source, cheaper and more complete than Read.
+</spannercg_context>

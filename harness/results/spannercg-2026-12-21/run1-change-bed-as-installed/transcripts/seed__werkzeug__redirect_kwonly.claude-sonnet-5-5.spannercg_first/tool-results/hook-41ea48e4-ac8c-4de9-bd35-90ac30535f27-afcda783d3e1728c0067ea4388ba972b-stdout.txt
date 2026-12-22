@@ -1,0 +1,389 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG (.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with the symbols you are about to change or a natural-language question: one call returns their verbatim line-numbered source, the call paths between them and their blast-radius dependents. Treat returned source as already read; reach for grep or Read only for what the response omitted.
+
+ISSUE:
+Make the optional parameters of `werkzeug.utils.redirect(location, code=303, Response=None)` keyword-only: `redirect(location, *, code=303, Response=None)`, so a status code can no longer be passed positionally. Update every caller that passes `code` or `Response` positionally.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 71 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `redirect` (src/werkzeug/utils.py:210) — 33 callers in `src/werkzeug/utils.py`, `src/werkzeug/routing/exceptions.py`; tests: `tests/test_test.py`, `examples/shorty/views.py`, `tests/test_utils.py`, `examples/simplewiki/actions.py` +5
+- `status` (src/werkzeug/sansio/response.py:122) — 10 callers in `src/werkzeug/sansio/response.py`, `src/werkzeug/wrappers/response.py`; tests: `tests/test_wrappers.py`, `tests/test_test.py`
+- `index` (src/werkzeug/datastructures/accept.py:109) — 2 callers; tests: `tests/test_http.py`, `tests/test_datastructures.py`
+- `parameters` (src/werkzeug/datastructures/auth.py:250) — 12 callers in `src/werkzeug/datastructures/auth.py`; tests: `tests/test_wrappers.py`, `tests/test_http.py`
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/werkzeug/sansio/response.py`** — calls(calls), references(references), status(calls), mimetype(calls), mimetype(method), status_code(method), +12 more
+
+```python
+76	    max_cookie_size = 4093
+77	
+78	    # A :class:`Headers` object representing the response headers.
+79	    headers: Headers
+80	
+81	    def __init__(
+82	        self,
+83	        status: int | str | HTTPStatus | None = None,
+84	        headers: t.Mapping[str, str | t.Iterable[str]]
+85	        | t.Iterable[tuple[str, str]]
+86	        | None = None,
+87	        mimetype: str | None = None,
+88	        content_type: str | None = None,
+89	    ) -> None:
+90	        if isinstance(headers, Headers):
+91	            self.headers = headers
+92	        elif not headers:
+93	            self.headers = Headers()
+94	        else:
+95	            self.headers = Headers(headers)
+96	
+97	        if content_type is None:
+98	            if mimetype is None and "Content-Type" not in self.headers:
+99	                mimetype = self.default_mimetype
+100	            if mimetype is not None:
+101	                mimetype = get_content_type(mimetype, "utf-8")
+102	            content_type = mimetype
+103	        if content_type is not None:
+104	            self.headers["Content-Type"] = content_type
+105	        if status is None:
+106	            status = self.default_status
+107	        self.status = status
+108	
+109	    def __repr__(self) -> str:
+110	        return f"<{type(self).__name__} [{self.status}]>"
+111	
+112	    @property
+113	    def status_code(self) -> int:
+114	        """The HTTP status code as a number."""
+115	        return self._status_code
+116	
+117	    @status_code.setter
+118	    def status_code(self, code: int) -> None:
+119	        self.status = code
+120	
+121	    @property
+122	    def status(self) -> str:
+123	        """The HTTP status code as a string."""
+124	        return self._status
+125	
+126	    @status.setter
+127	    def status(self, value: str | int | HTTPStatus) -> None:
+128	        self._status, self._status_code = self._clean_status(value)
+129	
+130	    def _clean_status(self, value: str | int | HTTPStatus) -> tuple[str, int]:
+131	        if isinstance(value, (int, HTTPStatus)):
+132	            status_code = int(value)
+133	        else:
+134	            value = value.strip()
+135	
+136	            if not value:
+137	                raise ValueError("Empty status argument")
+138	
+139	            code_str, sep, _ = value.partition(" ")
+140	
+141	            try:
+142	                status_code = int(code_str)
+143	            except ValueError:
+144	                # only message
+145	                return f"0 {value}", 0
+146	
+147	            if sep:
+148	                # code and message
+149	                return value, status_code
+150	
+151	        # only code, look up message
+152	        try:
+153	            status = f"{status_code} {HTTPStatus(status_code).phrase}"
+154	        except ValueError:
+155	            status = f"{status_code} Unknown"
+156	
+157	        return status, status_code
+158	
+159	    def set_cookie(
+160	        self,
+161	        key: str,
+162	        value: str = "",
+163	        max_age: timedelta | int | None = None,
+164	        expires: str | datetime | int | float | None = None,
+165	        path: str | None = "/",
+166	        domain: str | None = None,
+167	        secure: bool = False,
+168	        httponly: bool = False,
+169	        samesite: str | None = None,
+170	        partitioned: bool = False,
+171	    ) -> None:
+172	        """Sets a cookie.
+173	
+174	        A warning is raised if the size of the cookie header exceeds
+175	        :attr:`max_cookie_size`, but the header will still be set.
+176	
+177	        :param key: the key (name) of the cookie to be set.
+178	        :param value: the value of the cookie.
+179	        :param max_age: should be a number of seconds, or `None` (default) if
+180	                        the cookie should last only as long as the client's
+181	                        browser session.
+182	        :param expires: should be a `datetime` object or UNIX timestamp.
+183	        :param path: limits the cookie to a given path, per default it will
+184	                     span the whole domain.
+185	        :param domain: if you want to set a cross-domain cookie.  For example,
+186	                       ``domain="example.com"`` will set a cookie that is
+187	                       readable by the domain ``www.example.com``,
+188	                       ``foo.example.com`` etc.  Otherwise, a cookie will only
+189	                       be readable by the domain that set it.
+190	        :param secure: If ``True``, the cookie will only be available
+191	            via HTTPS.
+192	        :param httponly: Disallow JavaScript access to the cookie.
+193	        :param samesite: Limit the scope of the cookie to only be
+194	            attached to requests that are "same-site".
+195	        :param partitioned: If ``True``, the cookie will be partitioned.
+196	
+197	        .. versionchanged:: 3.1
+198	            The ``partitioned`` parameter was added.
+199	        """
+200	        self.headers.add(
+201	            "Set-Cookie",
+202	            dump_cookie(
+203	                key,
+204	                value=value,
+205	                max_age=max_age,
+206	                expires=expires,
+207	                path=path,
+208	                domain=domain,
+209	                secure=secure,
+210	                httponly=httponly,
+211	                max_size=self.max_cookie_size,
+212	                samesite=samesite,
+213	                partitioned=partitioned,
+214	            ),
+215	        )
+216	
+217	    def delete_cookie(
+218	        self,
+219	        key: str,
+220	        path: str | None = "/",
+221	        domain: str | None = None,
+222	        secure: bool = False,
+223	        httponly: bool = False,
+224	        samesite: str | None = None,
+225	        partitioned: bool = False,
+226	    ) -> None:
+227	        """Delete a cookie.  Fails silently if key doesn't exist.
+228	
+229	        :param key: the key (name) of the cookie to be deleted.
+230	        :param path: if the cookie that should be deleted was limited to a
+231	                     path, the path has to be defined here.
+232	        :param domain: if the cookie that should be deleted was limited to a
+233	                       domain, that domain has to be defined here.
+234	        :param secure: If ``True``, the cookie will only be available
+235	            via HTTPS.
+236	        :param httponly: Disallow JavaScript access to the cookie.
+237	        :param samesite: Limit the scope of the cookie to only be
+238	            attached to requests that are "same-site".
+239	        :param partitioned: If ``True``, the cookie will be partitioned.
+240	        """
+241	        self.set_cookie(
+242	            key,
+243	            expires=0,
+244	            max_age=0,
+245	            path=path,
+246	            domain=domain,
+247	            secure=secure,
+248	            httponly=httponly,
+249	            samesite=samesite,
+250	            partitioned=partitioned,
+251	        )
+252	
+253	    @property
+254	    def is_json(self) -> bool:
+255	        """Check if the mimetype indicates JSON data, either
+256	        :mimetype:`application/json` or :mimetype:`application/*+json`.
+257	        """
+258	        mt = self.mimetype
+259	        return mt is not None and (
+260	            mt == "application/json"
+261	            or mt.startswith("application/")
+262	            and mt.endswith("+json")
+263	        )
+264	
+265	    # Common Descriptors
+266	
+267	    @property
+268	    def mimetype(self) -> str | None:
+269	        """The value from :attr:`content_type`. For example,
+270	        ``text/html; charset=utf-8`` becomes``text/html``.
+271	
+272	        Unlike :attr:`.Request.mimetype`, this will be ``None`` if not set, and
+273	        will be the exact value rather than lowercase.
+274	
+275	        Setting this will clear :attr:`mimetype_params`. Set to ``None`` or use
+276	        ``del`` to unset the header.
+277	        """
+278	        if ct := self.headers.get("Content-Type"):
+279	            return ct.partition(";")[0].strip()
+280	
+281	        return None
+282	
+283	    @mimetype.setter
+284	    def mimetype(self, value: str | None) -> None:
+285	        if not value:
+286	            del self.headers["Content-Type"]
+287	        else:
+288	            self.headers["Content-Type"] = get_content_type(value, "utf-8")
+289	
+290	    @mimetype.deleter
+291	    def mimetype(self) -> None:
+292	        del self.headers["Content-Type"]
+293	
+294	    @property
+295	    def mimetype_params(self) -> dict[str, str]:
+296	        """The parameters from :attr:`content_type``. For example,
+297	        ``text/html; charset=utf-8`` becomes ``{"charset": "utf-8"}``.
+298	
+299	        Modifying the dict will update the header if it is set.
+300	
+301	        .. versionchanged:: 3.2
+302	            When the header is not set, modifying does nothing instead of
+303	            producing an invalid value.
+304	
+305	        .. versionadded:: 0.5
+306	        """
+307	
+308	        def on_update(value: CallbackDict[str, str]) -> None:
+309	            if not (mt := self.mimetype):
+310	                return
+311	
+312	            self.headers["Content-Type"] = dump_options_header(mt, value)
+313	
+314	        d = parse_options_header(self.headers.get("Content-Type"))[1]
+315	        return CallbackDict(d, on_update)
+316	
+317	    location = header_property[str | None](
+318	        "Location",
+319	        doc="""The ``Location`` header. The URL the client should redirect to
+320	        after this response. Used with ``3xx`` redirects and ``201 Created``.
+```
+
+**`src/werkzeug/datastructures/auth.py`** — parameters(calls), _trigger_on_update(calls), type(calls), token(calls), calls(calls), CallbackDict(references), +21 more
+
+```python
+219	        The ``on_update`` parameter was removed.
+220	    """
+221	
+222	    def __init__(
+223	        self,
+224	        auth_type: str = "",
+225	        values: dict[str, str | None] | None = None,
+226	        token: str | None = None,
+227	    ):
+228	        self._type = auth_type.lower()
+229	        self._parameters: dict[str, str | None] = CallbackDict(
+230	            values, lambda _: self._trigger_on_update()
+231	        )
+232	        self._token = token
+233	        self._on_update: cabc.Callable[[WWWAuthenticate], None] | None = None
+234	
+235	    def _trigger_on_update(self) -> None:
+236	        if self._on_update is not None:
+237	            self._on_update(self)
+238	
+239	    @property
+240	    def type(self) -> str:
+241	        """The authorization scheme, like ``basic``, ``digest``, or ``bearer``."""
+242	        return self._type
+243	
+244	    @type.setter
+245	    def type(self, value: str) -> None:
+246	        self._type = value
+247	        self._trigger_on_update()
+248	
+249	    @property
+250	    def parameters(self) -> dict[str, str | None]:
+251	        """A dict of parameters for the header. Only one of this or :attr:`token` should
+252	        have a value for a given scheme.
+253	        """
+254	        return self._parameters
+255	
+256	    @parameters.setter
+257	    def parameters(self, value: dict[str, str]) -> None:
+258	        self._parameters = CallbackDict(value, lambda _: self._trigger_on_update())
+259	        self._trigger_on_update()
+260	
+261	    @property
+262	    def token(self) -> str | None:
+263	        """A dict of parameters for the header. Only one of this or :attr:`token` should
+264	        have a value for a given scheme.
+265	        """
+266	        return self._token
+267	
+268	    @token.setter
+269	    def token(self, value: str | None) -> None:
+270	        """A token for the header. Only one of this or :attr:`parameters` should have a
+271	        value for a given scheme.
+272	
+273	        .. versionadded:: 2.3
+274	        """
+275	        self._token = value
+276	        self._trigger_on_update()
+277	
+278	    def __getitem__(self, key: str) -> str | None:
+279	        import warnings
+280	
+281	        warnings.warn(
+282	            "'auth[key]' is deprecated and will be removed in Werkzeug 4.0."
+283	            " Use 'auth.parameters[key]' instead.",
+284	            DeprecationWarning,
+285	            stacklevel=2,
+286	        )
+287	        return self.parameters.get(key)
+288	
+289	    def __setitem__(self, key: str, value: str | None) -> None:
+290	        import warnings
+291	
+292	        warnings.warn(
+293	            "'auth[key] = value' is deprecated and will be removed in"
+294	            " Werkzeug 4.0. Use 'auth.parameters[key] = value' instead.",
+295	            DeprecationWarning,
+296	            stacklevel=2,
+297	        )
+298	        if value is None:
+299	            if key in self.parameters:
+300	                del self.parameters[key]
+301	        else:
+302	            self.parameters[key] = value
+303	
+304	        self._trigger_on_update()
+305	
+306	    def __delitem__(self, key: str) -> None:
+307	        import warnings
+308	
+309	        warnings.warn(
+310	            "'del auth[key]' is deprecated and will be removed in Werkzeug 4.0."
+311	            " Use 'del auth.parameters[key]' instead.",
+312	            DeprecationWarning,
+313	            stacklevel=2,
+314	        )
+315	
+316	        if key in self.parameters:
+317	            del self.parameters[key]
+318	            self._trigger_on_update()
+319	
+320	    def __getattr__(self, name: str) -> str | None:
+321	        import warnings
+322	
+323	        warnings.warn(
+324	            f"'auth.{name}' is deprecated and will be removed in Werkzeug 4.0."
+325	            f" Use 'auth.parameters[\"{name}\"]' instead.",
+326	            DeprecationWarning,
+327	            stacklevel=2,
+328	        )
+329	        return self[name]
+330	
+331	    def __setattr__(self, name: str, value
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

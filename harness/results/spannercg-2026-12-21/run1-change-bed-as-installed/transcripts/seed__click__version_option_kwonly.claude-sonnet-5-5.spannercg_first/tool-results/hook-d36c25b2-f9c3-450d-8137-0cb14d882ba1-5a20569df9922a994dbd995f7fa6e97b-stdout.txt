@@ -1,0 +1,322 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG (.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with the symbols you are about to change or a natural-language question: one call returns their verbatim line-numbered source, the call paths between them and their blast-radius dependents. Treat returned source as already read; reach for grep or Read only for what the response omitted.
+
+ISSUE:
+`click.version_option(version=None, *param_decls, ...)` takes the version string as its first positional argument, so `@click.version_option("--version", "-V")` silently uses "--version" as the version. Make `version` keyword-only: `version_option(*param_decls, version=None, package_name=None, prog_name=None, message=None, **kwargs)`, so every positional argument is an option name. Update every caller that passes the version positionally.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 60 symbols across 3 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `version_option` (src/click/decorators.py:421) — 4 callers in `src/click/__init__.py`; tests: `tests/test_basic.py`
+- `argument` (src/click/decorators.py:324) — 87 callers in `src/click/__init__.py`; tests: `tests/test_arguments.py`, `tests/test_basic.py`, `tests/test_formatting.py`, `tests/test_utils/test_open_file.py` +9
+- `Path` (src/click/types.py:1059) — 22 callers in `src/click/__init__.py`, `src/click/_termui_impl.py`; tests: `tests/test_shell_completion.py`, `tests/typing/typing_edit.py`, `tests/test_types/test_Path.py`, `tests/test_arguments.py` +5
+- `option` (src/click/decorators.py:352) — 166 callers in `src/click/decorators.py`, `src/click/__init__.py`; tests: `tests/test_options.py`, `tests/test_termui.py`, `tests/test_defaults.py`, `tests/test_arguments.py` +10
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`tests/test_options.py`** — command(calls), option(calls), calls(calls), argument(calls), cmd(function), +19 more
+
+```python
+920	    assert result.output == "[('Foo_Bar', 'foo'), ('foo_bar', 'foo')]\n"
+921	
+922	
+923	def test_auto_envvar_upper_can_change_length(runner):
+924	    """Deriving the envvar is not the inverse of deriving the name."""
+925	
+926	    @click.command()
+927	    @click.option("--ẞ")
+928	    def cmd(**kwargs):
+929	        click.echo(repr(kwargs))
+930	
+931	    result = runner.invoke(cmd, [], auto_envvar_prefix="TEST", env={"TEST_SS": "foo"})
+932	    assert not result.exception
+933	    assert result.output == "{'ß': 'foo'}\n"
+934	
+935	
+936	@pytest.mark.parametrize(
+
+... (gap) ...
+
+1219	    assert result.output == "Apple\n"
+1220	
+1221	
+1222	def test_option_help_preserve_paragraphs(runner):
+1223	    @click.command()
+1224	    @click.option(
+1225	        "-C",
+1226	        "--config",
+1227	        type=click.Path(),
+1228	        help="""Configuration file to use.
+1229	
+1230	        If not given, the environment variable CONFIG_FILE is consulted
+1231	        and used if set. If neither are given, a default configuration
+1232	        file is loaded.""",
+1233	    )
+1234	    def cmd(config):
+1235	        pass
+1236	
+1237	    result = runner.invoke(cmd, ["--help"])
+1238	    assert result.exit_code == 0
+1239	    i = " " * 21
+1240	    assert (
+1241	        "  -C, --config PATH  Configuration file to use.\n"
+1242	        f"{i}\n"
+1243	        f"{i}If not given, the environment variable CONFIG_FILE is\n"
+1244	        f"{i}consulted and used if set. If neither are given, a default\n"
+1245	        f"{i}configuration file is loaded."
+1246	    ) in result.output
+1247	
+1248	
+1249	def test_argument_custom_class(runner):
+1250	    class CustomArgument(click.Argument):
+1251	        def get_default(self, ctx, call=True):
+1252	            """a dumb override of a default value for testing"""
+1253	            return "I am a default"
+1254	
+1255	    @click.command()
+1256	    @click.argument("testarg", cls=CustomArgument, default="you won't see me")
+1257	    def cmd(testarg):
+1258	        click.echo(testarg)
+1259	
+1260	    result = runner.invoke(cmd)
+1261	    assert "I am a default" in result.output
+1262	    assert "you won't see me" not in result.output
+1263	
+1264	
+1265	def test_option_custom_class(runner):
+1266	    class CustomOption(click.Option):
+1267	        def get_help_record(self, ctx):
+1268	            """a dumb override of a help text for testing"""
+1269	            return ("--help", "I am a help text")
+1270	
+1271	    @click.command()
+1272	    @click.option("--testoption", cls=CustomOption, help="you won't see me")
+1273	    def cmd(testoption):
+1274	        click.echo(testoption)
+1275	
+1276	    result = runner.invoke(cmd, ["--help"])
+1277	    assert "I am a help text" in result.output
+1278	    assert "you won't see me" not in result.output
+1279	
+1280	
+1281	@pytest.mark.parametrize(
+
+... (gap) ...
+
+1753	        (["--opt=test", "a", "b", "c"], ("test", None, ("a", "b", "c"))),
+1754	    ],
+1755	)
+1756	def test_option_with_optional_value(runner, args, expect):
+1757	    @click.command()
+1758	    @click.option("-o", "--opt", is_flag=False, flag_value="flag")
+1759	    @click.option("-a")
+1760	    @click.argument("b", nargs=-1)
+1761	    def cli(opt, a, b):
+1762	        return opt, a, b
+1763	
+1764	    result = runner.invoke(cli, args, standalone_mode=False, catch_exceptions=False)
+1765	    assert result.return_value == expect
+1766	
+1767	
+1768	def test_multiple_option_with_optional_value(runner):
+
+... (gap) ...
+
+2162	    SHA256 = "SHA-256"
+2163	
+2164	
+2165	class Number(enum.IntEnum):
+2166	    ONE = enum.auto()
+2167	    TWO = enum.auto()
+2168	
+2169	
+2170	class Letter(enum.StrEnum):
+```
+
+**`src/click/decorators.py`** — FC(references), references(references), Argument(references), decorator(function), calls(calls), +6 more
+
+```python
+22	R = t.TypeVar("R")
+23	T = t.TypeVar("T")
+24	_AnyCallable = t.Callable[..., t.Any]
+25	FC = t.TypeVar("FC", bound="_AnyCallable | Command")
+26	
+27	
+28	def pass_context(f: t.Callable[te.Concatenate[Context, P], R]) -> t.Callable[P, R]:
+
+... (gap) ...
+
+135	
+136	# variant: no call, directly as decorator for a function.
+137	@t.overload
+138	def command(name: _AnyCallable) -> Command: ...
+139	
+140	
+141	# variant: with positional name and with positional or keyword cls argument:
+
+... (gap) ...
+
+321	        f.__click_params__.append(param)  # type: ignore
+322	
+323	
+324	def argument(
+325	    *param_decls: str, cls: type[Argument] | None = None, **attrs: t.Any
+326	) -> t.Callable[[FC], FC]:
+327	    """Attaches an argument to the command.  All positional arguments are
+328	    passed as parameter declarations to :class:`Argument`; all keyword
+329	    arguments are forwarded unchanged (except ``cls``).
+330	    This is equivalent to creating an :class:`Argument` instance manually
+331	    and attaching it to the :attr:`Command.params` list.
+332	
+333	    For the default argument class, refer to :class:`Argument` and
+334	    :class:`Parameter` for descriptions of parameters.
+335	
+336	    :param cls: the argument class to instantiate.  This defaults to
+337	                :class:`Argument`.
+338	    :param param_decls: Passed as positional arguments to the constructor of
+339	        ``cls``.
+340	    :param attrs: Passed as keyword arguments to the constructor of ``cls``.
+341	    """
+342	    if cls is None:
+343	        cls = Argument
+344	
+345	    def decorator(f: FC) -> FC:
+346	        _param_memo(f, cls(param_decls, **attrs))
+347	        return f
+348	
+349	    return decorator
+350	
+351	
+352	def option(
+353	    *param_decls: str, cls: type[Option] | None = None, **attrs: t.Any
+354	) -> t.Callable[[FC], FC]:
+355	    """Attaches an option to the command.  All positional arguments are
+356	    passed as parameter declarations to :class:`Option`; all keyword
+357	    arguments are forwarded unchanged (except ``cls``).
+358	    This is equivalent to creating an :class:`Option` instance manually
+359	    and attaching it to the :attr:`Command.params` list.
+360	
+361	    For the default option class, refer to :class:`Option` and
+362	    :class:`Parameter` for descriptions of parameters.
+363	
+364	    :param cls: the option class to instantiate.  This defaults to
+365	                :class:`Option`.
+366	    :param param_decls: Passed as positional arguments to the constructor of
+367	        ``cls``.
+368	    :param attrs: Passed as keyword arguments to the constructor of ``cls``.
+369	    """
+370	    if cls is None:
+371	        cls = Option
+372	
+373	    def decorator(f: FC) -> FC:
+374	        _param_memo(f, cls(param_decls, **attrs))
+375	        return f
+376	
+377	    return decorator
+378	
+379	
+380	def confirmation_option(*param_decls: str, **kwargs: t.Any) -> t.Callable[[FC], FC]:
+```
+
+**`src/click/testing.py`** — _echo(calls), EchoingStdin(class), __init__(method), __getattr__(method), _echo(method), +11 more
+
+```python
+29	ExceptionInfo: t.TypeAlias = tuple[type[BaseException], BaseException, TracebackType]
+30	
+31	
+32	class EchoingStdin:
+33	    _input: t.BinaryIO
+34	    _output: t.BinaryIO
+35	    _paused: bool
+36	
+37	    def __init__(self, input: t.BinaryIO, output: t.BinaryIO) -> None:
+38	        self._input = input
+39	        self._output = output
+40	        self._paused = False
+41	
+42	    def __getattr__(self, x: str) -> t.Any:
+43	        return getattr(self._input, x)
+44	
+45	    def _echo(self, rv: bytes) -> bytes:
+46	        if not self._paused:
+47	            self._output.write(rv)
+48	
+49	        return rv
+50	
+51	    def read(self, n: int = -1) -> bytes:
+52	        return self._echo(self._input.read(n))
+53	
+54	    def read1(self, n: int = -1) -> bytes:
+55	        return self._echo(self._input.read1(n))  # type: ignore
+56	
+57	    def readline(self, n: int = -1) -> bytes:
+58	        return self._echo(self._input.readline(n))
+59	
+60	    def readlines(self) -> list[bytes]:
+61	        return [self._echo(x) for x in self._input.readlines()]
+62	
+63	    def __iter__(self) -> cabc.Iterator[bytes]:
+64	        return iter(self._echo(x) for x in self._input)
+65	
+66	    def __repr__(self) -> str:
+67	        return repr(self._input)
+68	
+69	
+70	@contextlib.contextmanager
+71	def _pause_echo(stream: EchoingStdin | None) -> cabc.Generator[None]:
+72	    if stream is None:
+73	        yield
+74	    else:
+75	        stream._paused = True
+76	        yield
+77	        stream._paused = False
+78	
+79	
+80	class _FDCapture:
+
+... (gap) ...
+
+208	        return self._mode
+209	
+210	
+211	def make_input_stream(
+212	    input: str | bytes | t.IO[t.Any] | None, charset: str
+213	) -> t.BinaryIO:
+214	    # Is already an input stream.
+215	    if hasattr(input, "read"):
+216	        rv = _find_binary_reader(t.cast("t.IO[t.Any]", input))
+217	
+218	        if rv is not None:
+219	            return rv
+220	
+221	        raise TypeError("Could not find binary reader for input stream.")
+222	
+223	    if input is None:
+224	        input = b""
+225	    elif isinstance(input, str):
+226	        input = input.encode(charset)
+227	
+228	    return io.BytesIO(input)
+229	
+230	
+231	class Result:
+
+... (gap) ...
+
+355	    env: cabc.Mapping[str, str | None]
+356	    echo_stdin: bool
+357	    catch_exceptions: bool
+358	    capture: CaptureMode
+359	
+360	    def __init__(
+361	        self,
+```
+
+
+... (output truncated to budget; the source above is complete and verbatim — treat it as already Read. For any area not covered, run another spannercg_explore with the specific names — do NOT Read these files.)
+</spannercg_context>

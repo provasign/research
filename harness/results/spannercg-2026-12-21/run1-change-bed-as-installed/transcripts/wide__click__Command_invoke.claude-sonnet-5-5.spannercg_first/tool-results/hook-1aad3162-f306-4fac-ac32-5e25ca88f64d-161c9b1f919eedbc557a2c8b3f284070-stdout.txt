@@ -1,0 +1,356 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG (.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with the symbols you are about to change or a natural-language question: one call returns their verbatim line-numbered source, the call paths between them and their blast-radius dependents. Treat returned source as already read; reach for grep or Read only for what the response omitted.
+
+ISSUE:
+The method name `invoke` on `Command` (src/click/core.py) is too generic: other classes in click use the same name. Rename `Command.invoke` to `run_command`. The rename must cover the base class, every subclass that overrides it, and every place that calls or refers to it, including tests. Do not rename any other `invoke` method, attribute, argument or function; they belong to unrelated classes. Leave comments, docstrings and other documentation text unchanged. Behavior must not change: the project must still work and its tests must pass.
+
+Make this change across the whole repository -- every declaration, override, implementation and call site, in source and in tests -- and nothing else. Behavior must not change: the project must build and its existing tests must pass. Before declaring it done, confirm your test run exercises THIS checkout (not a separately installed copy).**
+
+Found 42 symbols across 1 file.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `Path` (src/click/types.py:1001) — 16 callers in `src/click/__init__.py`, `src/click/_termui_impl.py`; tests: `tests/test_shell_completion.py`, `tests/test_options.py`, `tests/test_types.py`, `tests/test_arguments.py` +2
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/click/core.py`** — calls(calls), Command(references), references(references), Context(references), decorator(calls), +39 more
+
+```python
+1633	        return isinstance(instance, cls.__bases__[0])
+1634	
+1635	
+1636	class _BaseCommand(Command, metaclass=_FakeSubclassCheck):
+1637	    """
+1638	    .. deprecated:: 8.2
+1639	        Will be removed in Click 9.0. Use ``Command`` instead.
+1640	    """
+1641	
+1642	
+1643	class Group(Command):
+1644	    """A group is a command that nests other commands (or more groups).
+1645	
+1646	    :param name: The name of the group command.
+1647	    :param commands: Map names to :class:`Command` objects. Can be a list, which
+1648	        will use :attr:`Command.name` as the keys.
+1649	    :param invoke_without_command: Invoke the group's callback even if a
+1650	        subcommand is not given.
+1651	    :param no_args_is_help: If no arguments are given, show the group's help and
+1652	        exit. Defaults to the opposite of ``invoke_without_command``.
+1653	    :param subcommand_metavar: How to represent the subcommand argument in help.
+1654	        The default will represent whether ``chain`` is set or not.
+1655	    :param chain: Allow passing more than one subcommand argument. After parsing
+1656	        a command's arguments, if any arguments remain another command will be
+1657	        matched, and so on.
+1658	    :param result_callback: A function to call after the group's and
+1659	        subcommand's callbacks. The value returned by the subcommand is passed.
+1660	        If ``chain`` is enabled, the value will be a list of values returned by
+1661	        all the commands. If ``invoke_without_command`` is enabled, the value
+1662	        will be the value returned by the group's callback, or an empty list if
+1663	        ``chain`` is enabled.
+1664	    :param kwargs: Other arguments passed to :class:`Command`.
+1665	
+1666	    .. versionchanged:: 8.0
+1667	        The ``commands`` argument can be a list of command objects.
+1668	
+1669	    .. versionchanged:: 8.2
+1670	        Merged with and replaces the ``MultiCommand`` base class.
+1671	    """
+1672	
+1673	    allow_extra_args = True
+1674	    allow_interspersed_args = False
+1675	
+1676	    #: If set, this is used by the group's :meth:`command` decorator
+1677	    #: as the default :class:`Command` class. This is useful to make all
+1678	    #: subcommands use a custom command class.
+1679	    #:
+1680	    #: .. versionadded:: 8.0
+1681	    command_class: type[Command] | None = None
+1682	
+1683	    #: If set, this is used by the group's :meth:`group` decorator
+1684	    #: as the default :class:`Group` class. This is useful to make all
+1685	    #: subgroups use a custom group class.
+1686	    #:
+1687	    #: If set to the special value :class:`type` (literally
+1688	    #: ``group_class = type``), this group's class will be used as the
+1689	    #: default class. This makes a custom group class continue to make
+1690	    #: custom groups.
+1691	    #:
+1692	    #: .. versionadded:: 8.0
+1693	    group_class: type[Group] | type[type] | None = None
+1694	    # Literal[type] isn't valid, so use Type[type]
+1695	
+1696	    commands: cabc.MutableMapping[str, Command]
+1697	    invoke_without_command: bool
+1698	    subcommand_metavar: str
+1699	    chain: bool
+1700	    _result_callback: t.Callable[..., t.Any] | None
+1701	
+1702	    def __init__(
+1703	        self,
+1704	        name: str | None = None,
+1705	        commands: cabc.MutableMapping[str, Command]
+1706	        | cabc.Sequence[Command]
+1707	        | None = None,
+1708	        invoke_without_command: bool = False,
+1709	        no_args_is_help: bool | None = None,
+1710	        subcommand_metavar: str | None = None,
+1711	        chain: bool = False,
+1712	        result_callback: t.Callable[..., t.Any] | None = None,
+1713	        **kwargs: t.Any,
+1714	    ) -> None:
+1715	        super().__init__(name, **kwargs)
+1716	
+1717	        if commands is None:
+1718	            commands = {}
+1719	        elif isinstance(commands, abc.Sequence):
+1720	            commands = {c.name: c for c in commands if c.name is not None}
+1721	
+1722	        #: The registered subcommands by their exported names.
+1723	        self.commands = commands
+1724	
+1725	        if no_args_is_help is None:
+1726	            no_args_is_help = not invoke_without_command
+1727	
+1728	        self.no_args_is_help = no_args_is_help
+1729	        self.invoke_without_command = invoke_without_command
+1730	
+1731	        if subcommand_metavar is None:
+1732	            # When the group can run without a subcommand, the leading command
+1733	            # token is optional, so wrap it in brackets to reflect that.
+1734	            if chain:
+1735	                if invoke_without_command:
+1736	                    subcommand_metavar = "[COMMAND1] [ARGS]... [COMMAND2 [ARGS]...]..."
+1737	                else:
+1738	                    subcommand_metavar = "COMMAND1 [ARGS]... [COMMAND2 [ARGS]...]..."
+1739	            elif invoke_without_command:
+1740	                subcommand_metavar = "[COMMAND] [ARGS]..."
+1741	            else:
+1742	                subcommand_metavar = "COMMAND [ARGS]..."
+1743	
+1744	        self.subcommand_metavar = subcommand_metavar
+1745	        self.chain = chain
+1746	        # The result callback that is stored. This can be set or
+1747	        # overridden with the :func:`result_callback` decorator.
+1748	        self._result_callback = result_callback
+1749	
+1750	        if self.chain:
+1751	            for param in self.params:
+1752	                if isinstance(param, Argument) and not param.required:
+1753	                    raise RuntimeError(
+1754	                        "A group in chain mode cannot have optional arguments."
+1755	                    )
+1756	
+1757	    def to_info_dict(self, ctx: Context) -> dict[str, t.Any]:
+1758	        info_dict = super().to_info_dict(ctx)
+1759	        commands = {}
+1760	
+1761	        for name in self.list_commands(ctx):
+1762	            command = self.get_command(ctx, name)
+1763	
+1764	            if command is None:
+1765	                continue
+1766	
+1767	            sub_ctx = ctx._make_sub_context(command)
+1768	
+1769	            with sub_ctx.scope(cleanup=False):
+1770	                commands[name] = command.to_info_dict(sub_ctx)
+1771	
+1772	        info_dict.update(commands=commands, chain=self.chain)
+1773	        return info_dict
+1774	
+1775	    def add_command(self, cmd: Command, name: str | None = None) -> None:
+1776	        """Registers another :class:`Command` with this group.  If the name
+1777	        is not provided, the name of the command is used.
+1778	        """
+1779	        name = name or cmd.name
+1780	        if name is None:
+1781	            raise TypeError("Command has no name.")
+1782	        _check_nested_chain(self, name, cmd, register=True)
+1783	        self.commands[name] = cmd
+1784	
+1785	    @t.overload
+1786	    def command(self, __func: t.Callable[..., t.Any]) -> Command: ...
+1787	
+1788	    @t.overload
+1789	    def command(
+1790	        self, *args: t.Any, **kwargs: t.Any
+1791	    ) -> t.Callable[[t.Callable[..., t.Any]], Command]: ...
+1792	
+1793	    def command(
+1794	        self, *args: t.Any, **kwargs: t.Any
+1795	    ) -> t.Callable[[t.Callable[..., t.Any]], Command] | Command:
+1796	        """A shortcut decorator for declaring and attaching a command to
+1797	        the group. This takes the same arguments as :func:`command` and
+1798	        immediately registers the created command with this group by
+1799	        calling :meth:`add_command`.
+1800	
+1801	        To customize the command class used, set the
+1802	        :attr:`command_class` attribute.
+1803	
+1804	        .. versionchanged:: 8.1
+1805	            This decorator can be applied without parentheses.
+1806	
+1807	        .. versionchanged:: 8.0
+1808	            Added the :attr:`command_class` attribute.
+1809	        """
+1810	        from .decorators import command
+1811	
+1812	        func: t.Callable[..., t.Any] | None = None
+1813	
+1814	        if args and callable(args[0]):
+1815	            assert len(args) == 1 and not kwargs, (
+1816	                "Use 'command(**kwargs)(callable)' to provide arguments."
+1817	            )
+1818	            (func,) = args
+1819	            args = ()
+1820	
+1821	        if self.command_class and kwargs.get("cls") is None:
+1822	            kwargs["cls"] = self.command_class
+1823	
+1824	        def decorator(f: t.Callable[..., t.Any]) -> Command:
+1825	            cmd: Command = command(*args, **kwargs)(f)
+1826	            self.add_command(cmd)
+1827	            return cmd
+1828	
+1829	        if func is not None:
+1830	            return decorator(func)
+1831	
+1832	        return decorator
+1833	
+1834	    @t.overload
+1835	    def group(self, __func: t.Callable[..., t.Any]) -> Group: ...
+1836	
+1837	    @t.overload
+1838	    def group(
+1839	        self, *args: t.Any, **kwargs: t.Any
+1840	    ) -> t.Callable[[t.Callable[..., t.Any]], Group]: ...
+1841	
+1842	    def group(
+1843	        self, *args: t.Any, **kwargs: t.Any
+1844	    ) -> t.Callable[[t.Callable[..., t.Any]], Group] | Group:
+1845	        """A shortcut decorator for declaring and attaching a group to
+1846	        the group. This takes the same arguments as :func:`group` and
+1847	        immediately registers the created group with this group by
+1848	        calling :meth:`add_command`.
+1849	
+1850	        To customize the group class used, set the :attr:`group_class`
+1851	        attribute.
+1852	
+1853	        .. versionchanged:: 8.1
+1854	            This decorator can be applied without parentheses.
+1855	
+1856	        .. versionchanged:: 8.0
+1857	            Added the :attr:`group_class` attribute.
+1858	        """
+1859	        from .decorators import group
+1860	
+1861	        func: t.Callable[..., t.Any] | None = None
+1862	
+1863	        if args and callable(args[0]):
+1864	            assert len(args) == 1 and not kwargs, (
+1865	                "Use 'group(**kwargs)(callable)' to provide arguments."
+1866	            )
+1867	            (func,) = args
+1868	            args = ()
+1869	
+1870	        if self.group_class is not None and kwargs.get("cls") is None:
+1871	            if self.group_class is type:
+1872	                kwargs["cls"] = type(self)
+1873	            else:
+1874	                kwargs["cls"] = self.group_class
+1875	
+1876	        def decorator(f: t.Callable[..., t.Any]) -> Group:
+1877	            cmd: Group = group(*args, **kwargs)(f)
+1878	            self.add_command(cmd)
+1879	            return cmd
+1880	
+1881	        if func is not None:
+1882	            return decorator(func)
+1883	
+1884	        return decorator
+1885	
+1886	    def result_callback(self, replace: bool = False) -> t.Callable[[F], F]:
+1887	        """Adds a result callback to the command.  By default if a
+1888	        result callback is already registered this will chain them but
+1889	        this can be disabled with the `replace` parameter.  The result
+1890	        callback is invoked with the return value of the subcommand
+1891	        (or the list of return values from all subcommands if chaining
+1892	        is enabled) as well as the parameters as they would be passed
+1893	        to the main callback.
+1894	
+1895	        Example::
+1896	
+1897	            @click.group()
+1898	            @click.option('-i', '--input', default=23)
+1899	            def cli(input):
+1900	                return 42
+1901	
+1902	            @cli.result_callback()
+1903	            def process_result(result, input):
+1904	                return result + input
+1905	
+1906	        :param replace: if set to `True` an already existing result
+1907	                        callback will be removed.
+1908	
+1909	        .. versionchanged:: 8.0
+1910	            Renamed from ``resultcallback``.
+1911	
+1912	        .. versionadded:: 3.0
+1913	        """
+1914	
+1915	        def decorator(f: F) -> F:
+1916	            old_callback = self._result_callback
+1917	
+1918	            if old_callback is None or replace:
+1919	                self._result_callback = f
+1920	                return f
+1921	
+1922	            def function(value: t.Any, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
+1923	                inner = old_callback(value, *args, **kwargs)
+1924	                return f(inner, *args, **kwargs)
+1925	
+1926	            self._result_callback = rv = update_wrapper(t.cast(F, function), f)
+1927	            return rv  # type: ignore[return-value]
+1928	
+1929	        return decorator
+1930	
+1931	    def get_command(self, ctx: Context, cmd_name: str) -> Command | None:
+1932	        """Given a context and a command name, this returns a :class:`Command`
+1933	        object if it exists or returns ``None``.
+1934	        """
+1935	        return self.commands.get(cmd_name)
+1936	
+1937	    def list_commands(self, ctx: Context) -> list[str]:
+1938	        """Returns a list of subcommand names in the order they should appear."""
+1939	        return sorted(self.commands)
+1940	
+1941	    def collect_usage_pieces(self, ctx: Context) -> list[str]:
+1942	        rv = super().collect_usage_pieces(ctx)
+1943	        rv.append(self.subcommand_metavar)
+1944	        return rv
+1945	
+1946	    def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
+1947	        super().format_options(ctx, formatter)
+1948	        self.format_commands(ctx, formatter)
+1949	
+1950	    def format_commands(self, ctx: Context, formatter: HelpFormatter) -> None:
+1951	        """Extra format methods for multi methods that adds all the commands
+1952	        after the options.
+1953	        """
+1954	        commands = []
+1955	        for subcommand in self.list_commands(ctx):
+1956	            cmd = self.get_command(ctx, subcommand)
+1957	            # What is this, the tool lied about a command.  Ignore it
+1958	            if cmd is None:
+1959	                continue
+1960	            if cmd.hidden:
+1961	                continue
+1962	
+1963	            commands.append((subcommand, cmd))
+1964	
+1965	        # allow for 3 
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

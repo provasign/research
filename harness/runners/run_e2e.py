@@ -74,6 +74,8 @@ def _is_java(task) -> bool:
 
 
 def _repo_for(task) -> Path:
+    if task.get("repo_path"):  # impact tasks name their corpus clone directly
+        return Path(task["repo_path"])
     """lang-tagged tasks (java/go/js/ts/c) live in that module's REPO_DIR
     (e.g. ~/gvg-corpus/<repo>); untagged Python tasks use docker_eval's
     e2e-2026 clone convention."""
@@ -258,7 +260,9 @@ TOOL_ARTIFACTS = (".grove", ".engine-b", ".prism", "prism.yaml", ".p.diff",
                   # (zod pr6129, 2026-09-26). Excluded for both arms; no task's
                   # tests read these files.
                   "AGENTS.md", "GEMINI.md", ".github/copilot-instructions.md",
-                  ".cursorrules", ".windsurfrules")
+                  ".cursorrules", ".windsurfrules",
+                  # the spannercg arm's local graph store and repo binding
+                  ".spannercg", "spannercg.json")
 
 
 def _agent_diff(wt: Path, task) -> str:  # noqa: D401
@@ -299,7 +303,162 @@ PRISM_INIT_ARMS = ("prism_init", "prism_init_deferred", "prism_init_no_guard", "
                     "prism_body_baseline", "prism_body_exp", "prism_body_exp2")
 
 
+# CLI-only steering (arm prism_cli): the product block minus the MCP and
+# ToolSearch routes, with the CLI commands spelled out, change-impact asked for
+# as text (its default output is JSON, ~3x larger), and the same obligations.
+CLI_STEERING = """
+## Prism — context delivery (CLI)
+
+Use the prism CLI, through Bash, for each repository-discovery step. Reading files
+with cat/head/sed or searching with grep/rg/find/git log is not discovery — an
+instruction to prefer shell tools over Read/Edit/Write does not apply to finding code.
+
+When the task asks for a rename, a signature change, or a change to an override
+or public contract: start with `prism change-impact Type.method --format text` on
+the named symbol, before deciding how to make the change. Its sites are the
+inventory your plan must cover: declarations, overrides and implementations, and
+callers. If you don't know where the symbol is, find it first. When asked what a
+proposed change would affect, use change-impact even if no edit has been decided.
+
+Commands (run from the repository root):
+  known symbol       prism lookup Type.method [more names ...]
+  known file/range   prism read path/to/file --from N --to M
+  unknown text       prism search term [more terms ...] --scope text --format text
+                     (add --context N for surrounding lines)
+  related code       prism query --terms X [Y ...]
+  pre-edit sites     prism change-impact Type.method --format text
+
+Put every symbol and term you already know into ONE call. Two lookups in a row is
+one lookup you did not batch.
+
+Obligations:
+  - Relay change-impact sites as-is; a local body-only edit can proceed from the
+    source you have read.
+  - Report gaps; never narrow scope to fit what was found.
+
+<!-- prism:end -->
+"""
+
+
+def _prism_cli_bin_dir(arm: str) -> Path:
+    """A directory holding only a `prism` symlink to this arm's binary, shared
+    by every cell: the agent's PATH gets it, nothing is written in the worktree."""
+    target = Path(_prism_bin(arm)).resolve()
+    d = Path.home() / ".cache" / "prism-bench-bin" / target.name
+    d.mkdir(parents=True, exist_ok=True)
+    link = d / "prism"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    link.symlink_to(target)
+    return d
+
+
+SPANNERCG_LAST: dict = {}   # what the last spannercg index reported (kept on the cell)
+SPANNERCG_BIN_DIR = Path(os.environ.get(
+    "SPANNERCG_BIN_DIR", str(Path.home() / ".cache/prism-bench-bin/spannercg-0.1.19/bin")))
+
+
+def _spannercg_setup(wt: Path, task) -> None:
+    """Google SpannerCG, set up the product's own way: `spannercg index` builds
+    the graph into the worktree's .spannercg/ (local store; no Spanner instance
+    is configured on this machine), then its Claude Code installer writes
+    .mcp.json, .claude/CLAUDE.md and the UserPromptSubmit hook. The installer
+    runs with a throwaway HOME so it cannot touch the operator's ~/.claude.json.
+    SPANNERCG_SCIP_CMD, when set, is a shell command run in the worktree that
+    must leave SCIP artifact(s) under $SCIP_OUT; they are passed to --scip."""
+    scg = str(SPANNERCG_BIN_DIR / "spannercg")
+    env, _ = _agent_env(wt, task)
+    env["PATH"] = str(SPANNERCG_BIN_DIR) + ":" + env.get("PATH", "")
+    scip_args = []
+    scip_cmd = os.environ.get("SPANNERCG_SCIP_CMD")
+    if scip_cmd:
+        scip_out = Path(tempfile.mkdtemp(prefix="e2e-scip-"))
+        r0 = subprocess.run([scip_cmd, str(wt), str(scip_out), task.get("lang") or "python"],
+                            cwd=wt, env=env, capture_output=True, text=True, timeout=3600)
+        arts = sorted(scip_out.glob("*.scip"))
+        if r0.returncode != 0 or not arts:
+            raise RuntimeError(f"SCIP build failed for {task['instance_id']} (rc={r0.returncode}): "
+                               f"{(r0.stdout + r0.stderr)[-600:]}")
+        dirty = docker_eval._sh("git", "-C", str(wt), "status", "--porcelain", check=False)
+        if dirty.strip():
+            raise RuntimeError(f"SCIP build left the tree dirty for {task['instance_id']}: {dirty[:300]}")
+        for a in arts:
+            scip_args += ["--scip", str(a)]
+    # --scip is variadic: the path goes first or it is read as an artifact.
+    r = subprocess.run([scg, "index", str(wt), *scip_args], capture_output=True, text=True,
+                       timeout=3600, env=env)
+    if r.returncode != 0 or not (wt / ".spannercg" / "spannercg.db").exists():
+        raise RuntimeError(f"spannercg index failed for {task['instance_id']} (rc={r.returncode}): "
+                           f"{(r.stdout + r.stderr)[-600:]}")
+    out_lines = [l.strip() for l in (r.stdout + r.stderr).splitlines()]
+    overlay = [l for l in out_lines if l.startswith("SCIP overlay:") and "edges" in l]
+    if scip_args and not overlay:
+        raise RuntimeError(f"spannercg index applied no SCIP overlay for {task['instance_id']}: "
+                           f"{(r.stdout + r.stderr)[-600:]}")
+    SPANNERCG_LAST.clear()
+    SPANNERCG_LAST.update({"scip": bool(scip_args), "overlay": overlay[-1] if overlay else None,
+                           "graph": next((l for l in reversed(out_lines) if "symbols" in l and "relationships" in l), None)})
+    fake_home = Path(tempfile.mkdtemp(prefix="e2e-scg-home-"))
+    try:
+        r2 = subprocess.run([scg, "install", "-t", "claude", "-l", "local", "--yes"], cwd=wt,
+                            capture_output=True, text=True, timeout=300,
+                            env={**env, "HOME": str(fake_home),
+                                 "PATH": str(SPANNERCG_BIN_DIR) + ":/usr/bin:/bin"})
+    finally:
+        shutil.rmtree(fake_home, ignore_errors=True)
+    missing = [p for p in (".mcp.json", ".claude/CLAUDE.md", ".claude/settings.json") if not (wt / p).exists()]
+    if missing:
+        raise RuntimeError(f"spannercg install wrote no {missing} in {wt} (rc={r2.returncode}): "
+                           f"{(r2.stdout + r2.stderr)[-400:]}")
+    if os.environ.get("SPANNERCG_DEFERRED") != "1":
+        # Make spannercg_explore resident instead of deferred behind a
+        # ToolSearch hop, the same thing the harness does for prism_init and
+        # what Google's own Antigravity config does ("eager": true). As
+        # installed, the 2026-12-21 probe cell never loaded the tool: the
+        # agent grepped, and the hook's 15.8 KB answer was saved to a file.
+        mcp_path = wt / ".mcp.json"
+        cfg = json.loads(mcp_path.read_text())
+        cfg["mcpServers"]["spannercg"]["alwaysLoad"] = True
+        mcp_path.write_text(json.dumps(cfg, indent=2))
+
+
+def _spannercg_stop() -> None:
+    """SpannerCG leaves a per-project helper process behind; cells run one at
+    a time, so every one of this build's processes belongs to the cell that
+    just ended."""
+    subprocess.run(["pkill", "-f", str(SPANNERCG_BIN_DIR.parent / "node_modules/@google-cloud/spannercg/dist/bin/codegraph.js")],
+                   capture_output=True)
+
+
 def _index_graph(wt: Path, arm: str, task=None):
+    if arm.startswith("spannercg"):
+        _spannercg_setup(wt, task)
+        return
+    if arm == "prism_cli":
+        # Same product setup as prism_init (init + a compiler-backed index with
+        # the agent's pinned toolchains), then strip what makes it MCP.
+        r = subprocess.run([_prism_bin(arm), "init", "--harness", "claude", "--yes", str(wt)],
+                           capture_output=True, text=True, timeout=300)
+        (wt / ".mcp.json").unlink(missing_ok=True)
+        md = wt / "CLAUDE.md"
+        text = md.read_text() if md.exists() else ""
+        start = text.find("## Prism —")
+        if start < 0:
+            raise RuntimeError(f"prism init wrote no steering block in {wt} (rc={r.returncode}): {r.stderr[-300:]}")
+        end = text.find("<!-- prism:end -->", start)
+        end = len(text) if end < 0 else end + len("<!-- prism:end -->\n")
+        md.write_text(text[:start].rstrip("\n") + "\n" + CLI_STEERING + text[end:])
+        env, _ = _agent_env(wt, task)
+        # grafana impact tasks (Go handler questions): the frontend's TypeScript
+        # deps and one Go build-tool package (pkg/build/daggerbuild/msi) leave
+        # name-based gaps outside the code the questions are about (2026-12-21).
+        heur = ["--allow-heuristic"] if (task or {}).get("prism_allow_heuristic") else []
+        r2 = subprocess.run([_prism_bin(arm), "index", *heur, str(wt)], capture_output=True,
+                            text=True, timeout=3600, env=env)
+        if r2.returncode != 0:
+            raise RuntimeError(f"prism index rc={r2.returncode} for {task['instance_id']} "
+                               f"(compiler-backed analysis required): {r2.stderr[-600:]}")
+        return
     if arm in PRISM_INIT_ARMS:
         # The real product setup path -- writes .mcp.json with the actual
         # resolved binary + --compact, and a CLAUDE.md with prism's own
@@ -531,7 +690,7 @@ def _agent_env(wt: Path, task) -> tuple[dict, dict]:
     java_home = Path(f"/opt/homebrew/opt/openjdk@{jdk}")
     # Go follows the base's go.mod, the same rule go_eval picks its image by
     # (gin pr4805/pr4819 need 1.26; the agent had 1.25 and couldn't build).
-    go_ver = (1, 25)
+    go_ver = tuple(task["go_version"]) if task.get("go_version") else (1, 25)
     if task.get("lang") == "go" and task.get("repo") in go_eval.REPO_DIR:
         go_ver = go_eval.go_version_for(go_eval.REPO_DIR[task["repo"]], task["base_commit"])
     go_home = GO_HOMES[go_ver]
@@ -602,6 +761,9 @@ AGENT_M2_SEED = Path.home() / ".m2-agent-seed"
 
 
 def _cell_m2(wt: Path) -> Path:
+    # A task working in a subdirectory (guava/) keeps the repo outside the checkout.
+    if (wt.parent / ".git").exists():
+        wt = wt.parent
     return Path(str(wt) + "-m2")
 
 
@@ -688,6 +850,11 @@ def _upstream_guard_settings(arm: str = "") -> str:
     merges with the prism arms' worktree read-guard hooks."""
     cmd = f"python3 {HOOKS_SRC / 'upstream_guard.py'}"
     hooks = [{"matcher": "Bash|WebFetch", "hooks": [{"type": "command", "command": cmd}]}]
+    if arm == "spannercg_forced":
+        # Test-only arm (2026-12-21): grep/rg/find and Grep/Glob are denied with
+        # a pointer to spannercg_explore (hooks/forced_spannercg_guard.py).
+        hooks.append({"matcher": "Bash|Grep|Glob", "hooks": [{"type": "command",
+                      "command": f"python3 {HOOKS_SRC / 'forced_spannercg_guard.py'}"}]})
     if arm == "prism_forced":
         # Test-only arm (2026-10-11): grep/rg/find and Grep/Glob are denied with
         # a pointer to prism search (hooks/forced_prism_guard.py).
@@ -706,7 +873,7 @@ def _cloud_cmd(model: str, arm: str, wt: Path, prompt: str) -> list:
            "--dangerously-skip-permissions", "--strict-mcp-config",
            "--settings", _upstream_guard_settings(arm),
            "--allowedTools", *spec["allowed"]]
-    if arm in PRISM_INIT_ARMS:
+    if arm in PRISM_INIT_ARMS or arm.startswith("spannercg"):
         cmd += ["--mcp-config", str(wt / ".mcp.json")]
     elif spec["mcp"]:
         cmd += ["--mcp-config", spec["mcp"]]
@@ -760,10 +927,24 @@ def _run_cloud(model: str, arm: str, wt: Path, task) -> dict:
         # context tool makes (2026-09-29).
         tail = MINIMAL_TAIL
     prompt = spec["guidance"] + "\n\nISSUE:\n" + task["problem_statement"] + tail
+    if task.get("kind") == "impact":
+        # The change-impact suite's own prompt (product_impact_suite.prompt_for),
+        # unchanged, after the arm's guidance.
+        prompt = (spec["guidance"] + ("\n\n" if spec["guidance"] else "") + IMPACT_PREAMBLE
+                  + task["problem_statement"])
     cmd = _cloud_cmd(model, arm, wt, prompt)
     env, runtimes = _agent_env(wt, task)
+    if arm == "prism_cli" or arm.startswith("spannercg"):
+        cli_dir = str(_prism_cli_bin_dir(arm)) if arm == "prism_cli" else str(SPANNERCG_BIN_DIR)
+        env["PATH"] = cli_dir + ":" + env.get("PATH", "")
+        if env.get("E2E_PINNED_PATH"):
+            env["E2E_PINNED_PATH"] = cli_dir + ":" + env["E2E_PINNED_PATH"]
     t0 = time.monotonic()
-    r = subprocess.run(cmd, cwd=wt, capture_output=True, text=True, timeout=1800, env=env)
+    try:
+        r = subprocess.run(cmd, cwd=wt, capture_output=True, text=True, timeout=1800, env=env)
+    finally:
+        if arm.startswith("spannercg"):
+            _spannercg_stop()
     blob = (r.stdout + r.stderr).lower()
     if _trust_prompt(r.returncode, blob):
         raise TrustPrompt(blob[-300:])
@@ -781,6 +962,7 @@ def _run_cloud(model: str, arm: str, wt: Path, task) -> dict:
         # api_calls (model responses; each re-reads the cached context).
         # Measured 2026-10-05: one cell = 9 num_turns but 5 API calls.
         rec.update(turns=j.get("num_turns"), cost_usd=j.get("total_cost_usd"))
+        rec["final_text"] = j.get("result")
         rec["usage"] = usage_account.cli_usage(j)
         # The model that actually ran: --model aliases ("sonnet") move to new
         # releases without notice (2026-09-28 the alias switched from
@@ -1045,7 +1227,71 @@ def _predownload_go_modules(wt: Path, task) -> dict:
     return {"go_mod_download_s": round(time.monotonic() - t0, 1)}
 
 
+IMPACT_PREAMBLE = """Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+"""
+
+
+def _npm_ci_impact(wd: Path, task) -> dict:
+    """A JS/TS impact task's dependencies, for every arm alike (both tools'
+    TypeScript analysis needs the project's compiler and extended tsconfigs)."""
+    if task.get("lang") not in ("ts", "js") or not (wd / "package-lock.json").exists():
+        return {}
+    env, _ = _agent_env(wd, task)
+    t0 = time.monotonic()
+    r = subprocess.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=wd, env=env,
+                       capture_output=True, text=True, timeout=1500)
+    if r.returncode != 0:
+        raise RuntimeError(f"npm ci failed for {task['instance_id']}: {(r.stdout + r.stderr)[-400:]}")
+    dirty = docker_eval._sh("git", "-C", str(wd), "status", "--porcelain", check=False)
+    if dirty.strip():
+        raise RuntimeError(f"npm ci left the tree dirty for {task['instance_id']}: {dirty[:300]}")
+    return {"npm_ci_s": round(time.monotonic() - t0, 1)}
+
+
+def run_impact_cell(task: dict, arm: str, model: str) -> dict:
+    """A change-impact question (tasks/manual): no edit, the answer is a site
+    list scored against the task's compiler-derived oracle (scoring/score.py
+    via lib.scoring). The agent works in task["subdir"] of the checkout when
+    the task names one (guava's sources live in guava/)."""
+    from lib import scoring as _scoring
+    from schema import Answer, Task
+    repo, wt = _worktree(task)
+    wd = wt / task["subdir"] if task.get("subdir") else wt
+    try:
+        setup = {}
+        if _pin_java_worktree(wt, task):
+            setup["java_parent_pinned"] = True
+        setup.update(_predownload_go_modules(wd, task))
+        setup.update(_npm_ci_impact(wd, task))
+        _index_graph(wd, arm, task)
+        meta = _run_cloud(model, arm, wd, task)
+        diff = _agent_diff(wt, task)
+    finally:
+        _remove_worktree(wt)
+        shutil.rmtree(_cell_m2(wd), ignore_errors=True)
+    final = meta.get("final_text") or ""
+    answer = Answer.parse(final)
+    card = _scoring.dispatch("impact", task=Task.load(task["task_file"]), answer=answer, arm=arm, trial=1)
+    return {"task": task["instance_id"], "arm": arm, "model": model, "kind": "impact",
+            # "resolved" for an impact cell = every oracle site found (recall 1.0)
+            "resolved": card["recall"] >= 0.999, "diff_lines": diff.count("\n"),
+            **meta, "setup": setup, "score": card,
+            "answer": {"sites": [str(x) for x in answer.sites], "complete": answer.complete,
+                       "unresolved": answer.unresolved}}
+
+
 def run_cell(task: dict, arm: str, model: str, tag: str = "") -> dict:
+    if task.get("kind") == "impact":
+        return run_impact_cell(task, arm, model)
     repo, wt = _worktree(task)
     try:
         setup = _prepare_build_env(wt, task)

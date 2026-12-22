@@ -54,6 +54,7 @@ PRISM_BIN_FOR_ARM = {
 # (2026-09-25 lookup-overloads fix). `prism init` pins its own path in .mcp.json.
 if os.environ.get("PRISM_INIT_BIN"):
     PRISM_BIN_FOR_ARM["prism_init"] = os.environ["PRISM_INIT_BIN"]
+    PRISM_BIN_FOR_ARM["prism_cli"] = os.environ["PRISM_INIT_BIN"]
 
 
 def _fail_no_prism():
@@ -133,6 +134,48 @@ ARMS = {
     # worktree's real .mcp.json (run_e2e._run_cloud), same as any other MCP
     # server, regardless of what --allowedTools happens to enumerate.
     "prism_init": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": "__worktree__",
+    },
+    # CLI-only prism (2026-10-17, Topo: "running prism as CLI will be better than
+    # MCP"): the same `prism init` and `prism index` as prism_init, then the MCP
+    # server config is removed, CLAUDE.md carries a CLI-only steering block, and
+    # `prism` is on the agent's PATH. No tool schema or MCP instructions in the
+    # startup prefix; every prism call is a Bash call. See run_e2e._index_graph.
+    "prism_cli": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": None,
+    },
+    # Google SpannerCG (2026-12-21, Topo: "run our benchmarks against spanner"),
+    # set up the product's own way, like prism_init: `spannercg index` (local
+    # .spannercg/ store, no Spanner instance) and `spannercg install -t claude
+    # -l local --yes`, which writes .mcp.json, .claude/CLAUDE.md and a
+    # UserPromptSubmit hook. No hand-written guidance. See run_e2e._index_graph.
+    "spannercg": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": "__worktree__",
+    },
+    # The same setup plus a graph-first line at the head of the prompt, every
+    # sentence taken from SpannerCG's own MCP instructions and skill. As
+    # installed, the agent grepped and never called the tool in both probe
+    # cells (2026-12-21); this arm measures the graph when it is used.
+    "spannercg_first": {
+        "guidance": ("CONTEXT TOOL: SpannerCG. This repository is indexed by SpannerCG "
+                     "(.spannercg/). Call spannercg_explore FIRST, before Grep or Read, with "
+                     "the symbols you are about to change or a natural-language question: one "
+                     "call returns their verbatim line-numbered source, the call paths between "
+                     "them and their blast-radius dependents. Treat returned source as already "
+                     "read; reach for grep or Read only for what the response omitted."),
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": "__worktree__",
+    },
+    # The spannercg setup plus a harness hook denying grep/rg/find and Grep/Glob
+    # with a pointer to spannercg_explore (2026-12-21): measures the graph when
+    # it replaces search, the case Google's token claim describes.
+    "spannercg_forced": {
         "guidance": "",
         "allowed": _EDIT_AND_BUILD,
         "mcp": "__worktree__",
