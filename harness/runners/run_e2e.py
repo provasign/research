@@ -453,6 +453,18 @@ def _index_graph(wt: Path, arm: str, task=None):
     if arm.startswith("spannercg"):
         _spannercg_setup(wt, task, arm)
         return
+    if arm == "prism_cli_shipped":
+        # The CLI interface as shipped: `prism init --interface cli` and nothing
+        # else. The steering block in CLAUDE.md is the product's; the harness
+        # only checks that it is the CLI block and that no MCP server exists.
+        r = subprocess.run([_prism_bin(arm), "init", "--interface", "cli", "--harness", "claude", "--yes", str(wt)],
+                           capture_output=True, text=True, timeout=300)
+        md = wt / "CLAUDE.md"
+        text = md.read_text() if md.exists() else ""
+        if ("no MCP server is registered" not in text or "You MUST use prism" not in text
+                or "Prism — context delivery (CLI)" in text or (wt / ".mcp.json").exists()):
+            raise RuntimeError(f"prism init --interface cli did not leave the shipped CLI setup in {wt} "
+                               f"(rc={r.returncode}): {r.stdout[-300:]} {r.stderr[-300:]}")
     if arm == "prism_cli":
         # Same product setup as prism_init (init + a compiler-backed index with
         # the agent's pinned toolchains), then strip what makes it MCP.
@@ -467,6 +479,7 @@ def _index_graph(wt: Path, arm: str, task=None):
         end = text.find("<!-- prism:end -->", start)
         end = len(text) if end < 0 else end + len("<!-- prism:end -->\n")
         md.write_text(text[:start].rstrip("\n") + "\n" + CLI_STEERING + text[end:])
+    if arm in ("prism_cli", "prism_cli_shipped"):
         env, _ = _agent_env(wt, task)
         # grafana impact tasks (Go handler questions): the frontend's TypeScript
         # deps and one Go build-tool package (pkg/build/daggerbuild/msi) leave
@@ -957,8 +970,8 @@ def _run_cloud(model: str, arm: str, wt: Path, task) -> dict:
                   + task["problem_statement"])
     cmd = _cloud_cmd(model, arm, wt, prompt)
     env, runtimes = _agent_env(wt, task)
-    if arm == "prism_cli" or arm.startswith("spannercg"):
-        cli_dir = str(_prism_cli_bin_dir(arm)) if arm == "prism_cli" else str(SPANNERCG_BIN_DIR)
+    if arm in ("prism_cli", "prism_cli_shipped") or arm.startswith("spannercg"):
+        cli_dir = str(_prism_cli_bin_dir(arm)) if arm.startswith("prism_cli") else str(SPANNERCG_BIN_DIR)
         env["PATH"] = cli_dir + ":" + env.get("PATH", "")
         if env.get("E2E_PINNED_PATH"):
             env["E2E_PINNED_PATH"] = cli_dir + ":" + env["E2E_PINNED_PATH"]

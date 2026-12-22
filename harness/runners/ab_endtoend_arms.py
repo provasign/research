@@ -55,6 +55,7 @@ PRISM_BIN_FOR_ARM = {
 if os.environ.get("PRISM_INIT_BIN"):
     PRISM_BIN_FOR_ARM["prism_init"] = os.environ["PRISM_INIT_BIN"]
     PRISM_BIN_FOR_ARM["prism_cli"] = os.environ["PRISM_INIT_BIN"]
+    PRISM_BIN_FOR_ARM["prism_cli_shipped"] = os.environ["PRISM_INIT_BIN"]
 
 
 def _fail_no_prism():
@@ -144,6 +145,14 @@ ARMS = {
     # `prism` is on the agent's PATH. No tool schema or MCP instructions in the
     # startup prefix; every prism call is a Bash call. See run_e2e._index_graph.
     "prism_cli": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": None,
+    },
+    # Prism's CLI interface exactly as `prism init --interface cli` leaves it
+    # (2026-12-22): the steering block is the product's own, untouched. The
+    # prism_cli arm above replaces that block with the harness's CLI_STEERING.
+    "prism_cli_shipped": {
         "guidance": "",
         "allowed": _EDIT_AND_BUILD,
         "mcp": None,
