@@ -1,6 +1,6 @@
 # SpannerCG vs. native Claude Code vs. Prism: does a code graph cut agent cost by 50%?
 
-Run 2026-12-21. Google's SpannerCG announcement (Google Cloud blog, 2026-12-19) says that, in internal A/B
+Runs 2026-12-21 and 2026-12-22. Google's SpannerCG announcement (Google Cloud blog, 2026-12-19) says that, in internal A/B
 tests on open-source repositories, "SpannerCG allows AI coding agents to use up to 50% fewer tokens and make
 up to 65% fewer tool calls". Google has not published the repositories, tasks, model or harness behind that
 figure.
@@ -15,11 +15,23 @@ transcript is in this folder).
 |---|---:|---:|---:|
 | Run 1: 10 change tasks, SpannerCG as installed | 1.00 | 0.89x | 0.95x (graph used in 0 of 10 cells) |
 | Run 1: same tasks, SpannerCG with a graph-first prompt line | 1.00 | | 1.05x (graph used in 4 of 10 cells) |
-| Run 2: 9 change-impact questions, SpannerCG forced (search blocked) | 1.00 | 0.82x | **3.64x** |
-| Run 2: complete answers (every oracle site found) | 5 of 9 | 6 of 9 | 1 of 9 |
-| Run 2: mean recall / mean precision | 0.87 / 0.95 | 0.99 / 0.95 | 0.80 / 0.94 |
+| Run 4: same tasks, SpannerCG's Claude Code plugin | 1.00 | | 1.03x (graph used in 3 of 10 cells) |
+| Run 3: 9 change-impact questions, SpannerCG as installed | 1.00 | 0.82x | 1.12x (graph used in 0 of 9 cells) |
+| Run 3: same questions, SpannerCG's Claude Code plugin | 1.00 | | 1.16x (graph used in 0 of 9 cells) |
+| Run 2: same questions, SpannerCG forced (search blocked), `explore` only | 1.00 | | **3.64x** |
+| Run 3: same questions, forced, with its `callers` and `impact` tools switched on | 1.00 | | **2.27x** |
+
+On the nine change-impact questions:
+
+| | native | Prism CLI | SpannerCG as installed | SpannerCG plugin | forced, `explore` only | forced + `callers`/`impact` |
+|---|---:|---:|---:|---:|---:|---:|
+| complete answers (every oracle site found) | 5 of 9 | 6 of 9 | 4 of 9 | 4 of 9 | 1 of 9 | 4 of 9 |
+| mean recall / mean precision | 0.87 / 0.95 | 0.99 / 0.95 | 0.97 / 0.95 | 0.96 / 0.95 | 0.80 / 0.94 | 0.93 / 0.95 |
+| model requests | 59 | 34 | 54 | 65 | 165 | 105 |
 
 Costs are task cost in dollars (startup excluded, see Method), relative to native on the same tasks.
+No SpannerCG setup came in below native on either bed, except as installed on the change tasks (0.95x),
+where the graph was never called.
 
 - **As installed, the agent did not use the graph.** In 10 cells it never called `spannercg_explore`.
   SpannerCG's own prompt hook ran on every task, but its 12-16 KB answer exceeds what Claude Code puts
@@ -28,7 +40,15 @@ Costs are task cost in dollars (startup excluded, see Method), relative to nativ
 - **Told to use the graph first, the agent called it once on the small tasks and not at all on the large
   ones**, and cost rose to 1.05x native. On the four tasks where it did call the graph, cost was 1.08x-1.39x
   native.
-- **Forced to use the graph** (grep, rg, find, Grep and Glob blocked by a hook that points to
+- **With the plugin instead of the installer** (run 4, run 3), the result is the same: the skill is listed
+  and never invoked, the graph is called in 3 of 19 cells, and cost is 1.03x and 1.16x native.
+- **On the change-impact questions, as installed and not forced** (run 3), the agent never called the graph
+  and cost 1.12x native.
+- **Forced, with SpannerCG's `callers` and `impact` tools switched on** (run 3; they are off by default),
+  cost was 2.27x native, down from 3.64x with `explore` alone, and recall rose from 0.80 to 0.93. These
+  tools fit the question better: one `callers` answer is a few KB, not 24 KB. It is still more than
+  twice native, and cheaper than native on 1 question of 9.
+- **Forced to use the graph, `explore` only** (grep, rg, find, Grep and Glob blocked by a hook that points to
   `spannercg_explore`), cost rose to 3.64x native and answers got less complete. On the questions SpannerCG's
   own guide names as its strength ("What breaks if I change the signature of ...?"), each `spannercg_explore`
   answer was 17-27 KB (median 24 KB); a forced session read 25-188 KB of graph answers, carried in the conversation for every later
@@ -46,7 +66,7 @@ saving did not appear, and where the graph was used, cost went up.
 |---|---|
 | Agent | Claude Code 2.1.354, `claude -p`, model `claude-sonnet-5-5` |
 | SpannerCG | `@google-cloud/spannercg` 0.1.19 (npm), repository commit `0be8aa4`, run on Node 26 |
-| SpannerCG backend | local store (`.spannercg/` in the checkout); no Spanner instance |
+| SpannerCG backend | local store (`.spannercg/` in the checkout); no Spanner instance. Checked against Spanner Omni afterwards: same answers (see below) |
 | SCIP indexes for SpannerCG | `scip-go` 0.2.10, `scip-python` 0.6.8, `scip-typescript` 0.6.2, `scip-java` 0.12.3; every source document covered on every repository (index output kept per cell in `results.json`, `spannercg_index`) |
 | Prism | v2.14.0, CLI only (no MCP), installed by `prism init` with its CLI steering |
 | Native | Claude Code with no context tool and no steering files |
@@ -61,16 +81,31 @@ saving did not appear, and where the graph was used, cost went up.
 3. **Deviation:** `spannercg_explore` is marked `alwaysLoad` so it is in the tool list from the first request
    instead of deferred behind a tool search. Without it, the probe cell never loaded the tool
    (`probes/probe1-three-arms`). Google's own Antigravity config does the same (`"eager": true`).
-4. **Deviation:** local store instead of Cloud Spanner. The graph is the same; the agent avoids network
-   latency, which can only favour SpannerCG.
-5. **Deviation:** the CLI installer, not the Claude Code plugin. The plugin's rule text is nearly identical
-   to the steering file the installer writes.
+4. **Deviation:** local store instead of a Spanner backend. SpannerCG's guides document two backends, Cloud
+   Spanner and a local Spanner Omni container; the local store is what `spannercg index` builds when
+   neither is configured, and the guides do not describe serving from it. Its code says the Spanner read
+   path replays the same algorithms ("exact semantics"). We checked that on 2026-12-22 by replaying every
+   recorded graph query against Spanner Omni: no answer differs in substance (see "Local store vs. Spanner
+   Omni").
+5. **Deviation:** runs 1 and 2 use the CLI installer, not the Claude Code plugin the guide recommends for
+   teams with a shared instance. The two differ: the installer writes a steering file and a prompt hook;
+   the plugin ships a skill and no hook. Runs 3 and 4 add a plugin arm (item 9).
 6. Arm `spannercg_first` adds one paragraph before the task, built from sentences in SpannerCG's MCP
    instructions and skill ("Call spannercg_explore FIRST, before Grep or Read ...").
 7. Arm `spannercg_forced` adds a PreToolUse hook (`harness/hooks/forced_spannercg_guard.py`) that denies
    Grep, Glob and Bash commands starting with grep/rg/find/ag/ack/git grep, with a message pointing to
    `spannercg_explore` and `spannercg explore`. Read, sed and cat stay allowed. We built the same kind of
-   arm for Prism in October 2026 (`prism_forced`).
+   arm for Prism in October 2026 (`prism_forced`). The block is not airtight: agents also searched with
+   `awk` and small scripts, which it allows.
+8. Arm `spannercg_tools_forced` (run 3) is the forced arm with `SPANNERCG_MCP_TOOLS=explore,callers,impact`
+   on the MCP server, so `spannercg_callers` and `spannercg_impact` are offered next to `spannercg_explore`,
+   and the hook's message names all three. SpannerCG's default exposes `explore` only.
+9. Arm `spannercg_plugin` (runs 3 and 4) replaces step 2 with SpannerCG's Claude Code plugin at commit
+   `0be8aa4`, loaded with `--plugin-dir`: its two skills, no steering file, no prompt hook, nothing forced.
+   Two changes to the plugin as shipped: its MCP command (`npx -y @google-cloud/spannercg@0.1.19`) points
+   at the pinned launcher (`tools/spannercg-plugin.claude-plugin.json`), and the server is passed with
+   `--mcp-config` and `alwaysLoad`, because every cell runs `--strict-mcp-config` to keep the operator's
+   own connectors out, which would also drop a plugin-declared server.
 
 ## Method
 
@@ -147,6 +182,117 @@ nine impact questions; the ten change tasks planned for the forced arm did not r
 probe is in `probes/probe4-forced-change-task` (`chi`: solved, $0.111 task cost with 2 graph queries,
 against native's $0.041 in run 1).
 
+## Run 3: change-impact questions, three more SpannerCG setups (2026-12-22)
+
+Folder `run3-impact-followup`. The same nine questions and the same native, Prism and `spannercg_forced`
+cells as run 2 (copied in; their transcripts are in `run2-impact-suite-forced`), plus three new arms. "graph:"
+lists MCP calls by tool, and `spannercg` shell commands as "shell".
+
+| task | oracle sites | spannercg_tools_forced | spannercg_plugin | spannercg (as installed) |
+|---|---:|---|---|---|
+| `jackson-jsonnode-get` | 8 | R 1.00 / P 1.00, $0.1663 (2.01x), graph: 4 callers, 2 explore | R 1.00 / P 1.00, $0.0767 (0.93x), graph: 0 | R 0.88 / P 1.00, $0.0671 (0.81x), graph: 0 |
+| `jackson-settable-set` | 22 | R 0.95 / P 1.00, $0.1901 (2.99x), graph: 1 callers, 1 impact, 4 explore | R 0.77 / P 1.00, $0.0666 (1.05x), graph: 0 | R 0.95 / P 1.00, $0.0750 (1.18x), graph: 0 |
+| `django-quotename` | 35 | R 0.91 / P 0.64, $0.5201 (5.33x), graph: 2 callers, 5 explore, 1 impact, 1 shell | R 1.00 / P 0.58, $0.0993 (1.02x), graph: 0 | R 1.00 / P 0.58, $0.0938 (0.96x), graph: 0 |
+| `typeorm-driver-escape` | 37 | R 1.00 / P 1.00, $0.1308 (2.12x), graph: 1 callers, 1 explore | R 1.00 / P 1.00, $0.0730 (1.18x), graph: 0 | R 1.00 / P 1.00, $0.0700 (1.13x), graph: 0 |
+| `jackson-writetypeprefix` | 38 | R 1.00 / P 1.00, $0.1230 (1.71x), graph: 1 callers, 2 explore | R 1.00 / P 1.00, $0.0748 (1.04x), graph: 0 | R 1.00 / P 1.00, $0.0697 (0.97x), graph: 0 |
+| `grafana-checkhealth-impact` | 59 | R 0.88 / P 1.00, $0.2274 (1.70x), graph: 2 callers, 4 explore | R 0.98 / P 1.00, $0.1241 (0.93x), graph: 0 | R 0.98 / P 1.00, $0.0747 (0.56x), graph: 0 |
+| `grafana-querydata-impact` | 70 | R 0.67 / P 0.94, $0.2722 (1.50x), graph: 5 callers, 3 explore, 1 shell | R 0.93 / P 0.97, $0.1595 (0.88x), graph: 0 | R 0.93 / P 0.98, $0.1637 (0.90x), graph: 0 |
+| `jackson-serialize` | 108 | R 1.00 / P 1.00, $0.2199 (0.98x), graph: 1 callers, 1 shell | R 0.98 / P 0.99, $0.1416 (0.63x), graph: 0 | R 1.00 / P 0.99, $0.2283 (1.02x), graph: 0 |
+| `guava-forwarding-delegate` | 325 | R 0.97 / P 1.00, $0.5114 (4.12x), graph: 1 callers, 1 impact, 1 explore, 5 shell | R 1.00 / P 1.00, $0.3877 (3.12x), graph: 0 | R 1.00 / P 1.00, $0.3185 (2.56x), graph: 0 |
+| **total task cost** | | **$2.361** (**2.27x**) | **$1.203** (**1.16x**) | **$1.161** (**1.12x**) |
+
+- The plugin and as-installed arms never called the graph; they are grep sessions with SpannerCG's startup
+  on top, and their differences from native are agent variance. On `guava-forwarding-delegate` the native
+  cell stopped early (R 0.17) at low cost, which makes every other arm's ratio on that task look high.
+- With `callers` and `impact` available, the forced agent used them once or twice per session and then
+  went back to `explore` and file reads. Where the graph's own answer is complete, that worked
+  (`jackson-writetypeprefix`: one `callers` call, 7.48x down to 1.71x). Where it is not, the answer got
+  worse (`grafana-checkhealth-impact`: R 0.98 down to 0.88) or the agent searched with `awk`
+  (`typeorm-driver-escape`).
+
+Google's claim is stated in tokens and tool calls, not dollars. Over the nine questions:
+
+| arm | model requests | tool calls | input tokens processed | output tokens |
+|---|---:|---:|---:|---:|
+| native | 59 (1.00x) | 56 (1.00x) | 2,150,241 (1.00x) | 44,000 (1.00x) |
+| prism_cli | 34 (0.58x) | 26 (0.46x) | 1,305,808 (0.61x) | 38,594 (0.88x) |
+| spannercg_forced | 165 (2.80x) | 208 (3.71x) | 11,751,127 (5.47x) | 115,038 (2.61x) |
+| spannercg_tools_forced | 105 (1.78x) | 124 (2.21x) | 5,704,652 (2.65x) | 76,398 (1.74x) |
+| spannercg_plugin | 65 (1.10x) | 61 (1.09x) | 2,566,788 (1.19x) | 56,009 (1.27x) |
+| spannercg (as installed) | 54 (0.92x) | 49 (0.88x) | 2,149,802 (1.00x) | 56,528 (1.28x) |
+
+## Run 4: change bed, SpannerCG's plugin (2026-12-22)
+
+Folder `run4-change-plugin`. The ten change tasks of run 1 with the plugin arm added; the other arms' cells
+are run 1's (transcripts in `run1-change-bed-as-installed`).
+
+| task | spannercg_plugin |
+|---|---|
+| `seed__click__version_option_kwonly` | solved, $0.0670 (1.03x), 1 graph call |
+| `seed__werkzeug__redirect_kwonly` | solved, $0.0560 (0.70x), 0 graph calls |
+| `wide__chi__Routes_Match` | solved, $0.0595 (1.46x), 1 graph call |
+| `seed__rich__stylize_kwonly` | solved, $0.0985 (1.58x), 1 graph call |
+| `wide__click__Command_invoke` | solved, $0.0789 (0.84x), 0 graph calls |
+| `wide__h3__EventStream_push` | solved, $0.0644 (1.06x), 0 graph calls |
+| `wide__werkzeug__HTTPException_get_headers` | solved, $0.0294 (0.55x), 0 graph calls |
+| `wide__jackson-databind__JsonSerializer_isEmpty` | solved, $0.1365 (0.93x), 0 graph calls |
+| `wide__jackson-databind__ContextualDeserializer_createContextual` | solved, $0.1762 (1.13x), 0 graph calls |
+| `wide__jackson-databind__ContextualSerializer_createContextual` | solved, $0.1585 (1.16x), 0 graph calls |
+| **total task cost** | **$0.925** (**1.03x** native) |
+
+Tokens processed 1.00x native, tool calls 0.85x, model requests 0.88x. The plugin's skill was listed in
+every session and invoked in none. Two attempts at one cell failed before any model call (the Maven build
+behind the SCIP index could not reach Maven Central); they are in `errors/` and were rerun.
+
+## Local store vs. Spanner Omni
+
+Folder `omni-check`. No model calls. Every graph query the forced agents made in run 2 that can be replayed
+on its own (58: 29 `spannercg_explore` tool calls and 29 shell commands) was run again against two builds
+of the same graph, in a Linux container, from the same checkout and SCIP artifact:
+
+- **local**: `spannercg index --scip` with no backend configured, as in the benchmark;
+- **Omni**: Spanner Omni `2026.r4-lts.1` (developer edition, single server, in Docker), set up the way the
+  guide describes: `spannercg setup --backend omni`, then `census` and `index --scip --store-source` from a
+  "platform" checkout, then queries from a second checkout that has no `.spannercg/` and carries only
+  `spannercg.json` (`callers`, `impact` and `query` need `--repo` there).
+
+| query type | queries | Omni answer vs. local-store answer |
+|---|---:|---|
+| `explore` | 47 | 44 identical; 3 differ in one banner line (a file count: `census` excluded 22 django files) |
+| `callers` | 4 | 4 identical |
+| `impact` | 3 | 3 identical |
+| `query` | 4 | 3 identical; 1 (`--json`) differs only in index timestamps |
+
+The 29 answers the benchmark recorded whole are also byte-identical to the local replay, so the recorded
+sessions reproduce. `comparison.txt` lists every query; `<repo>/replay.json` holds both answers. Not
+covered: latency, and features that need several repositories on one instance; neither changes what the
+agent reads for these questions.
+
+## What `callers` and `impact` return with no agent
+
+`omni-check/ceiling.py` runs SpannerCG's own `callers` and `impact` commands on each question's target and
+scores the listed symbols against the oracle (a site is `<file>:<enclosing symbol>`, matched as text, so
+this is approximate). The best single command per question:
+
+| task | command | oracle sites found | precision | answer |
+|---|---|---:|---:|---:|
+| `jackson-jsonnode-get` | `impact get --depth 1` | 8 of 8 | 0.10 | 7 KB |
+| `jackson-settable-set` | `impact set --depth 1` | 22 of 22 | 0.59 | 3 KB |
+| `jackson-writetypeprefix` | `impact writeTypePrefix --depth 1` | 38 of 38 | 0.97 | 4 KB |
+| `jackson-serialize` | `impact serialize --depth 2` | 108 of 108 | 0.60 | 16 KB |
+| `guava-forwarding-delegate` | `impact ForwardingObject.delegate --depth 2` | 320 of 325 | 0.99 | 12 KB |
+| `grafana-checkhealth-impact` | `impact CheckHealth --depth 1` | 49 of 59 | 0.78 | 5 KB |
+| `grafana-querydata-impact` | `impact QueryData --depth 1` | 46 of 70 | 0.77 | 5 KB |
+| `django-quotename` | `impact BaseDatabaseOperations.quote_name --depth 2` | 24 of 35 | 0.86 | 1 KB |
+| `typeorm-driver-escape` | `impact escape --depth 1` | 19 of 37 | 0.42 | 3 KB |
+
+On five questions one compact answer holds all or nearly all the sites; on four the graph holds half to
+five-sixths of them. The commands match mostly by bare method name: `impact get` lists every method named
+`get`, and the qualified form (`JsonNode.get`, `Driver.escape`) returned nothing useful on the jackson and
+typeorm targets. So these tools can beat `explore` on this kind of question, which run 3 shows (2.27x
+against 3.64x), but an agent has to pick the right name and depth and still filter the list. Full output:
+`omni-check/ceiling.txt`.
+
 ## Prism setup notes
 
 - On grafana, `prism index` reports name-based gaps in the frontend TypeScript (dependencies not
@@ -167,7 +313,16 @@ python3 -u runners/run_arms.py --manifest <tools/run1-manifest.json> --out-dir r
     --arms native,prism_cli,spannercg,spannercg_first
 python3 -u runners/run_arms.py --manifest <tools/run2-manifest.json> --out-dir results/run2 \
     --arms native,prism_cli,spannercg_forced --stop-arm none
+# runs 3 and 4: the plugin/ directory of cloudspannerecosystem/spannercg at 0be8aa4, with
+# tools/spannercg-plugin.claude-plugin.json as its .claude-plugin/plugin.json, at $SPANNERCG_PLUGIN_DIR
+python3 -u runners/run_arms.py --manifest <tools/run3-manifest.json> --out-dir results/run3 --stop-arm none \
+    --arms native,prism_cli,spannercg_forced,spannercg_tools_forced,spannercg_plugin,spannercg
+python3 -u runners/run_arms.py --manifest <tools/run4-manifest.json> --out-dir results/run4 --stop-arm none \
+    --arms native,prism_cli,spannercg,spannercg_first,spannercg_plugin
 ```
+
+Omni check: `omni-check/prep.py` (host: checkouts and SCIP artifacts), `drive.py` and `ceiling.py` (inside a
+`node:24-slim` container on the Omni container's network, SpannerCG 0.1.19 from npm), `compare.py`.
 
 Runner: `runners/run_arms.py`. Arms: `runners/ab_endtoend_arms.py`. Cell setup, SpannerCG install and
 SCIP step, impact scoring: `runners/run_e2e.py` (`_spannercg_setup`, `run_impact_cell`). Forced hook:

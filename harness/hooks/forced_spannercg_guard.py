@@ -18,6 +18,17 @@ REASON = (
     "already read. The shell command `spannercg explore \"<names or question>\"` "
     "prints the same answer."
 )
+# spannercg_tools_forced: the callers and impact tools are switched on as well.
+REASON_TOOLS = (
+    "In this session code search goes through SpannerCG. Use its tools: "
+    "spannercg_callers lists every caller of a symbol, spannercg_impact lists what "
+    "a change to a symbol affects, and spannercg_explore answers a natural-language "
+    "question or returns the verbatim line-numbered source, call paths and "
+    "dependents of the symbols and files you name. Treat returned source as "
+    "already read. The shell commands `spannercg callers <symbol>`, "
+    "`spannercg impact <symbol>` and `spannercg explore \"<names or question>\"` "
+    "print the same answers."
+)
 SEARCH = {"grep", "egrep", "fgrep", "rg", "ag", "ack", "find"}
 
 
@@ -67,7 +78,7 @@ def main():
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": REASON}}))
+            "permissionDecisionReason": REASON_TOOLS if sys.argv[1:2] == ["tools"] else REASON}}))
 
 
 if __name__ == "__main__":

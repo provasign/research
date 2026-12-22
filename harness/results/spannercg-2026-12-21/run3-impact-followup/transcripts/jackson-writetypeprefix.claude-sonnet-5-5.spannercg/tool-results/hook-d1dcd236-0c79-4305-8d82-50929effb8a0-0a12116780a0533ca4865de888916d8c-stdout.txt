@@ -1,0 +1,408 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The TypeSerializer.writeTypePrefix method signature is changing. List every site in the production source tree that must change as a result (the declaration, every override/implementation, and every call site).**
+
+Found 89 symbols across 4 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `AsArrayTypeSerializer` (src/main/java/com/fasterxml/jackson/databind/jsontype/impl/AsArrayTypeSerializer.java:12) — 4 callers in `src/main/java/com/fasterxml/jackson/databind/jsontype/impl/StdTypeResolverBuilder.java`, `src/main/java/com/fasterxml/jackson/databind/jsontype/impl/AsArrayTypeSerializer.java`, `src/main/java/com/fasterxml/jackson/databind/jsontype/impl/AsPropertyTypeSerializer.java`; no tests found within 3 caller hops
+- `Types` (src/test/java/com/fasterxml/jackson/databind/deser/enums/EnumAltIdTest.java:104) — 3 callers; tests: `src/test/java/com/fasterxml/jackson/databind/deser/enums/EnumAltIdTest.java`
+- `TypeSerializer` (src/main/java/com/fasterxml/jackson/databind/jsontype/TypeSerializer.java:25) — 281 callers in `src/main/java/com/fasterxml/jackson/databind/ser/std/RawSerializer.java`, `src/main/java/com/fasterxml/jackson/databind/node/MissingNode.java`, `src/main/java/com/fasterxml/jackson/databind/ser/impl/UnknownSerializer.java`, `src/main/java/com/fasterxml/jackson/databind/ser/impl/TypeWrappedSerializer.java` +69 more; tests: `src/test/java/com/fasterxml/jackson/databind/deser/jdk/ArrayDeserializationTest.java`, `src/test/java/com/fasterxml/jackson/databind/ser/jdk/EnumSerializationTest.java`, `src/test/java/com/fasterxml/jackson/databind/module/TestTypeModifiers.java`, `src/test/java/com/fasterxml/jackson/databind/node/JsonNodeConversionsTest.java` +2
+- `Answer` (src/test/java/com/fasterxml/jackson/databind/objectid/ObjectIdWithCreator1261Test.java:16) — 2 callers; tests: `src/test/java/com/fasterxml/jackson/databind/objectid/ObjectIdWithCreator1261Test.java`
+
+**Relationships**
+
+**extends:**
+- AsArrayTypeSerializer → TypeSerializerBase
+- TypeSerializerBase → TypeSerializer
+- AsArrayTypeSerializer → TypeSerializer
+- AsExistingPropertyTypeSerializer → AsArrayTypeSerializer
+- AsPropertyTypeSerializer → AsArrayTypeSerializer
+- AsExistingPropertyTypeSerializer → TypeSerializerBase
+- AsPropertyTypeSerializer → TypeSerializerBase
+- ObjectIdWithCreator1261Test → DatabindTestUtil
+- TypeWrappedSerializer → JsonSerializer
+- POJOPropertiesCollectorTest → DatabindTestUtil
+- ... and 3 more
+
+**references:**
+- AsArrayTypeSerializer → TypeSerializerBase
+- AsPropertyTypeSerializer → AsArrayTypeSerializer
+- forProperty → AsArrayTypeSerializer
+- forProperty → BeanProperty
+- AsArrayTypeSerializer → TypeIdResolver
+- AsArrayTypeSerializer → BeanProperty
+- TypeSerializerBase → TypeSerializer
+- TypeSerializerBase → TypeIdResolver
+- TypeSerializerBase → BeanProperty
+- SpeedWithDefaultOverride → Types
+- ... and 99 more
+
+**instantiates:**
+- buildTypeSerializer → AsArrayTypeSerializer
+- forProperty → AsArrayTypeSerializer
+- AsPropertyTypeSerializer → AsArrayTypeSerializer
+- AsArrayTypeSerializer → TypeSerializerBase
+- createInitialAnswer → Answer
+- createInitialAnswer → Child
+- createInitialAnswer → Parent
+- findTypedValueSerializer → TypeWrappedSerializer
+- _findAndAddDynamic → TypeWrappedSerializer
+- findTypedValueSerializer → TypeWrappedSerializer
+- ... and 4 more
+
+**calls:**
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- forProperty → forProperty
+- forProperty → forProperty
+- forProperty → forProperty
+- testObjectIds1261 → equals
+- testObjectIds1261 → jsonMapperBuilder
+- testObjectIds1261 → readTree
+- ... and 82 more
+
+**overrides:**
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- getTypeInclusion → getTypeInclusion
+- forProperty → forProperty
+- forProperty → forProperty
+- ... and 30 more
+
+**imports:**
+- com.fasterxml.jackson.databind.jsontype.impl → TypeIdResolver
+- com.fasterxml.jackson.databind.jsontype.impl → BeanProperty
+- com.fasterxml.jackson.databind → TypeWrappedSerializer
+- com.fasterxml.jackson.databind → TypeWrappedSerializer
+- com.fasterxml.jackson.databind → TypeWrappedSerializer
+
+**implements:**
+- TypeWrappedSerializer → ContextualSerializer
+- TypeWrappedSerializer → JsonFormatVisitable
+- JsonSerializer → JsonFormatVisitable
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/test/java/com/fasterxml/jackson/databind/deser/jdk/ArrayDeserializationTest.java`** — imports(imports), references(references), readValue(calls), implements(implements), com.fasterxml.jackson.databind.deser.jdk(namespace), TypeSerializer(imports), Bean1(class), Bean2(references), Bean2(class), serializeWithType(method), +15 more
+
+```java
+1	package com.fasterxml.jackson.databind.deser.jdk;
+2	
+3	import java.io.*;
+4	import java.util.*;
+5	
+6	import org.junit.jupiter.api.Test;
+7	
+8	import com.fasterxml.jackson.core.*;
+9	import com.fasterxml.jackson.core.type.TypeReference;
+10	import com.fasterxml.jackson.databind.*;
+11	import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+12	import com.fasterxml.jackson.databind.jsontype.TypeSerializer;
+13	import com.fasterxml.jackson.databind.module.SimpleModule;
+14	
+15	import static org.junit.jupiter.api.Assertions.*;
+16	
+17	import static com.fasterxml.jackson.databind.testutil.DatabindTestUtil.a2q;
+18	import static com.fasterxml.jackson.databind.testutil.DatabindTestUtil.q;
+19	
+20	
+21	/**
+22	 * This unit test suite tries to verify that the "Native" java type
+23	 * mapper can properly re-construct Java array objects from Json arrays.
+24	 */
+25	public class ArrayDeserializationTest
+26	{
+27	    public final static class Bean1
+28	    {
+29	        int _x, _y;
+30	        List<Bean2> _beans;
+31	
+32	        // Just for deserialization:
+33	        @SuppressWarnings("unused")
+34	        private Bean1() { }
+35	
+36	        public Bean1(int x, int y, List<Bean2> beans)
+37	        {
+38	            _x = x;
+39	            _y = y;
+40	            _beans = beans;
+41	        }
+42	
+43	        public int getX() { return _x; }
+44	        public int getY() { return _y; }
+45	        public List<Bean2> getBeans() { return _beans; }
+46	
+47	        public void setX(int x) { _x = x; }
+48	        public void setY(int y) { _y = y; }
+49	        public void setBeans(List<Bean2> b) { _beans = b; }
+50	
+51	        @Override public boolean equals(Object o) {
+52	            if (!(o instanceof Bean1)) return false;
+53	            Bean1 other = (Bean1) o;
+54	            return (_x == other._x)
+55	                && (_y == other._y)
+56	                && _beans.equals(other._beans)
+57	                ;
+58	        }
+59	    }
+60	
+61	    /**
+62	     * Simple bean that just gets serialized as a String value.
+63	     * Deserialization from String value will be done via single-arg
+64	     * constructor.
+65	     */
+66	    public final static class Bean2
+67	        implements JsonSerializable // so we can output as simple String
+68	    {
+69	        final String _desc;
+70	
+71	        public Bean2(String d)
+72	        {
+73	            _desc = d;
+74	        }
+75	
+76	        @Override
+77	        public void serialize(JsonGenerator jgen, SerializerProvider provider)
+78	            throws IOException
+79	        {
+80	            jgen.writeString(_desc);
+81	        }
+82	
+83	        @Override public String toString() { return _desc; }
+84	
+85	        @Override public boolean equals(Object o) {
+86	            if (!(o instanceof Bean2)) return false;
+87	            Bean2 other = (Bean2) o;
+88	            return _desc.equals(other._desc);
+89	        }
+90	
+91	        @Override
+92	        public void serializeWithType(JsonGenerator jgen,
+93	                SerializerProvider provider, TypeSerializer typeSer)
+94	                throws IOException {
+95	        }
+96	    }
+97	
+98	    static class ObjectWrapper {
+99	        public Object wrapped;
+100	    }
+101	
+102	    static class ObjectArrayWrapper {
+103	        public Object[] wrapped;
+104	    }
+105	
+106	    static class CustomNonDeserArrayDeserializer extends JsonDeserializer<NonDeserializable[]>
+107	    {
+108	        @Override
+109	        public NonDeserializable[] deserialize(JsonParser jp, DeserializationContext ctxt) throws IOException
+110	        {
+111	            List<NonDeserializable> list = new ArrayList<NonDeserializable>();
+112	            while (jp.nextToken() != JsonToken.END_ARRAY) {
+113	                list.add(new NonDeserializable(jp.getText(), false));
+114	            }
+115	            return list.toArray(new NonDeserializable[list.size()]);
+116	        }
+117	    }
+118	
+119	    static class NonDeserializable {
+120	        protected String value;
+121	
+122	        public NonDeserializable(String v, boolean bogus) {
+123	            value = v;
+124	        }
+125	    }
+126	
+127	    static class Product {
+128	        public String name;
+129	        public List<Things> thelist;
+130	    }
+131	
+132	    static class Things {
+133	        public String height;
+134	        public String width;
+135	    }
+136	
+137	    static class HiddenBinaryBean890 {
+138	        @JsonDeserialize(as=byte[].class)
+139	        public Object someBytes;
+140	    }
+141	
+142	    /*
+143	    /**********************************************************
+144	    /* Tests for "untyped" arrays, Object[]
+145	    /**********************************************************
+146	     */
+147	
+148	    private final ObjectMapper MAPPER = new ObjectMapper();
+149	
+150	    @Test
+151	    public void testUntypedArray() throws Exception
+
+... (gap) ...
+
+284	        assertNull(result[0]);
+285	    }
+286	
+287	    @Test
+288	    public void testCharArray() throws Exception
+289	    {
+290	        final String TEST_STR = "Let's just test it? Ok!";
+291	        char[] result = MAPPER.readValue("\""+TEST_STR+"\"", char[].class);
+292	        assertEquals(TEST_STR, new String(result));
+293	
+294	        // And just for [JACKSON-289], let's verify that fluffy arrays work too
+295	        result = MAPPER.readValue("[\"a\",\"b\",\"c\"]", char[].class);
+296	        assertEquals("abc", new String(result));
+297	    }
+298	
+299	    /*
+300	    /**********************************************************
+301	    /* Tests for primitive arrays
+302	    /**********************************************************
+303	     */
+304	
+305	    @Test
+306	    public void testBooleanArray() throws Exception
+307	    {
+308	        boolean[] result = MAPPER.readValue("[ true, false, false ]", boolean[].class);
+309	        assertNotNull(result);
+310	        assertEquals(3, result.length);
+311	        assertTrue(result[0]);
+312	        assertFalse(result[1]);
+313	        assertFalse(result[2]);
+314	    }
+315	
+316	    @Test
+317	    public void testByteArrayAsNumbers() throws Exception
+```
+
+**`src/test/java/com/fasterxml/jackson/databind/objectid/ObjectIdWithCreator1261Test.java`** — Answer(class), Answer(method), ObjectIdWithCreator1261Test(class), Parent(class), createInitialAnswer(method), testObjectIds1261(method), Child(class), com.fasterxml.jackson.databind.objectid(namespace), Parent(method), Child(method)
+
+```java
+1	package com.fasterxml.jackson.databind.objectid;
+2	
+3	import java.util.*;
+4	
+5	import org.junit.jupiter.api.Test;
+6	
+7	import com.fasterxml.jackson.annotation.*;
+8	import com.fasterxml.jackson.databind.*;
+9	import com.fasterxml.jackson.databind.testutil.DatabindTestUtil;
+10	
+11	import static org.junit.jupiter.api.Assertions.*;
+12	
+13	public class ObjectIdWithCreator1261Test
+14	    extends DatabindTestUtil
+15	{
+16	    static class Answer
+17	    {
+18	       public SortedMap<String, Parent> parents;
+19	
+20	       public Answer() {
+21	           parents = new TreeMap<String, Parent>();
+22	       }
+23	    }
+24	
+25	    @JsonIdentityInfo(generator = ObjectIdGenerators.IntSequenceGenerator.class, property = "@id")
+26	    static class Parent
+27	    {
+28	       public Map<String, Child> children;
+29	
+30	       @JsonIdentityReference(alwaysAsId = true)
+31	       public Child favoriteChild;
+32	
+33	       public String name;
+34	
+35	       protected Parent() { }
+36	
+37	       public Parent(String name, boolean ignored) {
+38	           children = new TreeMap<String, Child>();
+39	           this.name = name;
+40	       }
+41	    }
+42	
+43	    @JsonInclude(JsonInclude.Include.NON_NULL)
+44	    @JsonIdentityInfo(generator = ObjectIdGenerators.IntSequenceGenerator.class, property = "@id")
+45	    static class Child
+46	    {
+47	        public String name;
+48	
+49	        @JsonIdentityReference(alwaysAsId = true)
+50	        public Parent parent;
+51	
+52	        @JsonIdentityReference(alwaysAsId = true)
+53	        public List<Parent> parentAsList;
+54	
+55	        public String someNullProperty;
+56	
+57	        protected Child() { }
+58	
+59	        @JsonCreator
+60	        public Child(@JsonProperty("name") String name,
+61	              @JsonProperty("someNullProperty") String someNullProperty) {
+62	            this.name = name;
+63	            this.someNullProperty = someNullProperty;
+64	        }
+65	
+66	        public Child(String n) {
+67	            name = n;
+68	        }
+69	    }
+70	
+71	    @Test
+72	    public void testObjectIds1261() throws Exception
+73	    {
+74	         ObjectMapper mapper = jsonMapperBuilder()
+75	                 .enable(SerializationFeature.INDENT_OUTPUT)
+76	             .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+77	             .build();
+78	
+79	         Answer initialAnswer = createInitialAnswer();
+80	         String initialAnswerString = mapper.writeValueAsString(initialAnswer);
+81	// System.out.println("Initial answer:\n"+initialAnswerString);
+82	         JsonNode tree = mapper.readTree(initialAnswerString);
+83	         Answer deserializedAnswer = mapper.readValue(initialAnswerString,
+84	               Answer.class);
+85	         String reserializedAnswerString = mapper
+86	               .writeValueAsString(deserializedAnswer);
+87	         JsonNode newTree = mapper.readTree(reserializedAnswerString);
+88	         if (!tree.equals(newTree)) {
+89	                  fail("Original and recovered Json are different. Recovered = \n"
+90	                        + reserializedAnswerString + "\n");
+91	         }
+92	   }
+93	
+94	   private Answer createInitialAnswer() {
+95	      Answer answer = new Answer();
+96	      String child1Name = "child1";
+97	      String child2Name = "child2";
+98	      String parent1Name = "parent1";
+99	      String parent2Name = "parent2";
+100	      Parent parent1 = new Parent(parent1Name, false);
+101	      answer.parents.put(parent1Name, parent1);
+102	      Child child1 = new Child(child1Name);
+103	      child1.parent = parent1;
+104	      child1.parentAsList = Collections.singletonList(parent1);
+105	      Child child2 = new Child(chi
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

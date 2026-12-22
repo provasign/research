@@ -1,0 +1,372 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The JsonNode.get(int) method signature is changing. List every site in the production source tree that must change as a result (the declaration, every override/implementation, and every call site).**
+
+Found 34 symbols across 2 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `NonEmptyIntArray` (src/test/java/com/fasterxml/jackson/databind/ser/filter/JsonIncludeArrayTest.java:37) — 1 caller; tests: `src/test/java/com/fasterxml/jackson/databind/ser/filter/JsonIncludeArrayTest.java`
+- `JsonIncludeOverrideTest` (src/test/java/com/fasterxml/jackson/databind/ser/filter/JsonIncludeOverrideTest.java:23) — 5 callers; tests: `src/test/java/com/fasterxml/jackson/databind/ser/filter/JsonIncludeOverrideTest.java`
+
+**Relationships**
+
+**extends:**
+- JsonIncludeOverrideTest → DatabindTestUtil
+- JsonIncludeArrayTest → DatabindTestUtil
+- ParsingContext2525Test → DatabindTestUtil
+- SkipNulls4441Test → DatabindTestUtil
+- UntypedObjectWithDupsTest → DatabindTestUtil
+- BackReference1516Test → DatabindTestUtil
+- JsonNodeFindMethodsTest → DatabindTestUtil
+- NodeFeaturesTest → DatabindTestUtil
+
+**calls:**
+- testIntArray → writeValueAsString
+- writeValueAsString → createGenerator
+- writeValueAsString → fromUnexpectedIOE
+- writeValueAsString → _writeValueAndClose
+- testSerializedAsMapWithClassSerializer → writeValueAsString
+- testDoubleArray → writeValueAsString
+- testFloatArray → writeValueAsString
+- testLongArray → writeValueAsString
+- testByteArray → writeValueAsString
+- testShortArray → writeValueAsString
+- ... and 45 more
+
+**instantiates:**
+- testIntArray → NonEmptyIntArray
+- JsonIncludeArrayTest → ObjectMapper
+- testBooleanArray → NonEmptyBooleanArray
+- testOverridesForIncludeAndIncludeAsPropertyNonNull → ObjectMapper
+- testOverridesForIncludeAndIncludeAsPropertyNonNull → MixedTypeNonNullBean
+- testPropConfigOverridesForInclude → ObjectMapper
+- testPropConfigOverridesForInclude → EmptyListMapBean
+- testOverrideForIncludeAsPropertyNonNull → ObjectMapper
+- testOverrideForIncludeAsPropertyNonNull → MixedTypeAlwaysBean
+- testOverrideForIncludeAsPropertyAlways → ObjectMapper
+- ... and 3 more
+
+**references:**
+- JsonIncludeArrayTest → ObjectMapper
+- JsonIncludeArrayTest → DatabindTestUtil
+- JsonIncludeOverrideTest → DatabindTestUtil
+- testOverridesForIncludeAndIncludeAsPropertyNonNull → JsonIncludeOverrideTest
+- testPropConfigOverridesForInclude → JsonIncludeOverrideTest
+- testOverrideForIncludeAsPropertyNonNull → JsonIncludeOverrideTest
+- testOverrideForIncludeAsPropertyAlways → JsonIncludeOverrideTest
+- testOverridesForIncludeAndIncludeAsPropertyAlways → JsonIncludeOverrideTest
+- testOverridesForIncludeAndIncludeAsPropertyNonNull → ObjectMapper
+- testOverridesForIncludeAndIncludeAsPropertyNonNull → MixedTypeNonNullBean
+- ... and 28 more
+
+**imports:**
+- com.fasterxml.jackson.databind.ser.filter → ObjectMapper
+- com.fasterxml.jackson.databind.ser.filter → DatabindTestUtil
+- com.fasterxml.jackson.databind.ser.filter → Map
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`src/test/java/com/fasterxml/jackson/databind/ser/filter/JsonIncludeArrayTest.java`** — testIntArray(method), NonEmptyIntArray(class), NonEmptyIntArray(method), testBooleanArray(method), JsonIncludeArrayTest(class), NonEmptyByteArray(class), NonEmptyFloatArray(class), NonEmptyDoubleArray(class), NonEmptyCharArray(class), NonEmptyBooleanArray(class), +14 more
+
+```java
+1	package com.fasterxml.jackson.databind.ser.filter;
+2	
+3	import java.io.IOException;
+4	
+5	import org.junit.jupiter.api.Test;
+6	
+7	import com.fasterxml.jackson.annotation.JsonInclude;
+8	import com.fasterxml.jackson.databind.ObjectMapper;
+9	import com.fasterxml.jackson.databind.SerializationFeature;
+10	import com.fasterxml.jackson.databind.testutil.DatabindTestUtil;
+11	
+12	import static org.junit.jupiter.api.Assertions.*;
+13	
+14	public class JsonIncludeArrayTest extends DatabindTestUtil
+15	{
+16	    static class NonEmptyByteArray {
+17	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+18	        public byte[] value;
+19	
+20	        public NonEmptyByteArray(byte... v) { value = v; }
+21	    }
+22	
+23	    static class NonEmptyShortArray {
+24	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+25	        public short[] value;
+26	
+27	        public NonEmptyShortArray(short... v) { value = v; }
+28	    }
+29	
+30	    static class NonEmptyCharArray {
+31	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+32	        public char[] value;
+33	
+34	        public NonEmptyCharArray(char... v) { value = v; }
+35	    }
+36	
+37	    static class NonEmptyIntArray {
+38	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+39	        public int[] value;
+40	
+41	        public NonEmptyIntArray(int... v) { value = v; }
+42	    }
+43	
+44	    static class NonEmptyLongArray {
+45	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+46	        public long[] value;
+47	
+48	        public NonEmptyLongArray(long... v) { value = v; }
+49	    }
+50	
+51	    static class NonEmptyBooleanArray {
+52	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+53	        public boolean[] value;
+54	
+55	        public NonEmptyBooleanArray(boolean... v) { value = v; }
+56	    }
+57	
+58	    static class NonEmptyDoubleArray {
+59	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+60	        public double[] value;
+61	
+62	        public NonEmptyDoubleArray(double... v) { value = v; }
+63	    }
+64	
+65	    static class NonEmptyFloatArray {
+66	        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+67	        public float[] value;
+68	
+69	        public NonEmptyFloatArray(float... v) { value = v; }
+70	    }
+71	
+72	    /*
+73	    /**********************************************************
+74	    /* Test methods
+75	    /**********************************************************
+76	     */
+77	
+78	    final private ObjectMapper MAPPER = new ObjectMapper();
+79	
+80	    @Test
+81	    public void testByteArray() throws IOException
+82	    {
+83	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyByteArray()));
+84	    }
+85	
+86	    @Test
+87	    public void testShortArray() throws IOException
+88	    {
+89	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyShortArray()));
+90	        assertEquals("{\"value\":[1]}", MAPPER.writeValueAsString(new NonEmptyShortArray((short) 1)));
+91	    }
+92	
+93	    @Test
+94	    public void testCharArray() throws IOException
+95	    {
+96	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyCharArray()));
+97	        // by default considered to be serialized as String
+98	        assertEquals("{\"value\":\"ab\"}", MAPPER.writeValueAsString(new NonEmptyCharArray('a', 'b')));
+99	        // but can force as sparse (real) array too
+100	        assertEquals("{\"value\":[\"a\",\"b\"]}", MAPPER
+101	                .writer().with(SerializationFeature.WRITE_CHAR_ARRAYS_AS_JSON_ARRAYS)
+102	                .writeValueAsString(new NonEmptyCharArray('a', 'b')));
+103	    }
+104	
+105	    @Test
+106	    public void testIntArray() throws IOException
+107	    {
+108	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyIntArray()));
+109	        assertEquals("{\"value\":[2]}", MAPPER.writeValueAsString(new NonEmptyIntArray(2)));
+110	    }
+111	
+112	    @Test
+113	    public void testLongArray() throws IOException
+114	    {
+115	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyLongArray()));
+116	        assertEquals("{\"value\":[3,4]}", MAPPER.writeValueAsString(new NonEmptyLongArray(3, 4)));
+117	    }
+118	
+119	    @Test
+120	    public void testBooleanArray() throws IOException
+121	    {
+122	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyBooleanArray()));
+123	        assertEquals("{\"value\":[true,false]}", MAPPER.writeValueAsString(new NonEmptyBooleanArray(true,false)));
+124	    }
+125	
+126	    @Test
+127	    public void testDoubleArray() throws IOException
+128	    {
+129	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyDoubleArray()));
+130	        assertEquals("{\"value\":[0.25,-1.0]}", MAPPER.writeValueAsString(new NonEmptyDoubleArray(0.25,-1.0)));
+131	    }
+132	
+133	    @Test
+134	    public void testFloatArray() throws IOException
+135	    {
+136	        assertEquals("{}", MAPPER.writeValueAsString(new NonEmptyFloatArray()));
+137	        assertEquals("{\"value\":[0.5]}", MAPPER.writeValueAsString(new NonEmptyFloatArray(0.5f)));
+138	    }
+139	}
+```
+
+**`src/test/java/com/fasterxml/jackson/databind/ser/filter/JsonIncludeOverrideTest.java`** — JsonIncludeOverrideTest(class), testPropConfigOverridesForInclude(method), testOverrideForIncludeAsPropertyAlways(method), testOverrideForIncludeAsPropertyNonNull(method), MixedTypeNonNullBean(class), MixedTypeAlwaysBean(class), EmptyListMapBean(class), testOverridesForIncludeAndIncludeAsPropertyNonNull(method), testOverridesForIncludeAndIncludeAsPropertyAlways(method), com.fasterxml.jackson.databind.ser.filter(namespace)
+
+```java
+1	package com.fasterxml.jackson.databind.ser.filter;
+2	
+3	import java.io.IOException;
+4	import java.util.Collections;
+5	import java.util.List;
+6	import java.util.Map;
+7	
+8	import org.junit.jupiter.api.Test;
+9	
+10	import com.fasterxml.jackson.annotation.JsonInclude;
+11	import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+12	
+13	import com.fasterxml.jackson.databind.ObjectMapper;
+14	import com.fasterxml.jackson.databind.testutil.DatabindTestUtil;
+15	
+16	import static org.junit.jupiter.api.Assertions.*;
+17	
+18	/**
+19	 * Unit tests for checking that overridden settings for
+20	 * {@link com.fasterxml.jackson.databind.annotation.JsonSerialize#include} annotation property work
+21	 * as expected.
+22	 */
+23	public class JsonIncludeOverrideTest
+24	    extends DatabindTestUtil
+25	{
+26	    @JsonPropertyOrder({"list", "map"})
+27	    static class EmptyListMapBean
+28	    {
+29	        public List<String> list = Collections.emptyList();
+30	
+31	        public Map<String,String> map = Collections.emptyMap();
+32	    }
+33	
+34	    @JsonInclude(JsonInclude.Include.ALWAYS)
+35	    @JsonPropertyOrder({"num", "annotated", "plain"})
+36	    static class MixedTypeAlwaysBean
+37	    {
+38	        @JsonInclude(JsonInclude.Include.USE_DEFAULTS)
+39	        public Integer num = null;
+40	
+41	        @JsonInclude(JsonInclude.Include.NON_NULL)
+42	        public String annotated = null;
+43	
+44	        public String plain = null;
+45	    }
+46	
+47	    @JsonInclude(JsonInclude.Include.NON_NULL)
+48	    @JsonPropertyOrder({"num", "annotated", "plain"})
+49	    static class MixedTypeNonNullBean
+50	    {
+51	        @JsonInclude(JsonInclude.Include.USE_DEFAULTS)
+52	        public Integer num = null;
+53	
+54	        @JsonInclude(JsonInclude.Include.ALWAYS)
+55	        public String annotated = null;
+56	
+57	        public String plain = null;
+58	    }
+59	
+60	    @Test
+61	    public void testPropConfigOverridesForInclude() throws IOException
+62	    {
+63	        ObjectMapper mapper = new ObjectMapper();
+64	        // First, with defaults, both included:
+65	        JsonIncludeOverrideTest.EmptyListMapBean empty = new JsonIncludeOverrideTest.EmptyListMapBean();
+66	        assertEquals(a2q("{'list':[],'map':{}}"),
+67	                mapper.writeValueAsString(empty));
+68	
+69	        // and then change inclusion criteria for either
+70	        mapper = new ObjectMapper();
+71	        mapper.configOverride(Map.class)
+72	            .setInclude(JsonInclude.Value.construct(JsonInclude.Include.NON_EMPTY, null));
+73	        assertEquals(a2q("{'list':[]}"),
+74	                mapper.writeValueAsString(empty));
+75	
+76	        mapper = new ObjectMapper();
+77	        mapper.configOverride(List.class)
+78	            .setInclude(JsonInclude.Value.construct(JsonInclude.Include.NON_EMPTY, null));
+79	        assertEquals(a2q("{'map':{}}"),
+80	                mapper.writeValueAsString(empty));
+81	    }
+82	
+83	    @Test
+84	    public void testOverrideForIncludeAsPropertyNonNull() throws Exception
+85	    {
+86	        ObjectMapper mapper = new ObjectMapper();
+87	        // First, with defaults, all but NON_NULL annotated included
+88	        JsonIncludeOverrideTest.MixedTypeAlwaysBean nullValues = new JsonIncludeOverrideTest.MixedTypeAlwaysBean();
+89	        assertEquals(a2q("{'num':null,'plain':null}"),
+90	                mapper.writeValueAsString(nullValues));
+91	
+92	        // and then change inclusion as property criteria for either
+93	        mapper = new ObjectMapper();
+94	        mapper.configOverride(String.class)
+95	                .setIncludeAsProperty(JsonInclude.Value
+96	                        .construct(JsonInclude.Include.NON_NULL, null));
+97	        assertEquals("{\"num\":null}",
+98	                mapper.writeValueAsString(nullValues));
+99	
+100	        mapper = new ObjectMapper();
+101	        mapper.configOverride(Integer.class)
+102	                .setIncludeAsProperty(JsonInclude.Value
+103	                        .construct(JsonInclude.Include.NON_NULL, null));
+104	        assertEquals("{\"plain\":null}",
+105	                mapper.writeValueAsString(nullValues));
+106	    }
+107	
+108	    @Test
+109	    public void testOverrideForIncludeAsPropertyAlways() throws Exception
+110	    {
+111	        ObjectMapper mapper = new ObjectMapper();
+112	        // First, with defaults, only ALWAYS annotated included
+113	        JsonIncludeOverrideTest.MixedTypeNonNullBean nullValues = new JsonIncludeOverrideTest.MixedTypeNonNullBean();
+114	        assertEquals("{\"annotated\":null}",
+115	                mapper.writeValueAsString(nullValues));
+116	
+117	        // and then change inclusion as property criteria for either
+118	        mapper = new ObjectMapper();
+119	        mapper.configOverride(String.class)
+120	                .setIncludeAsProperty(JsonInclude.Value
+121	                        .construct(JsonInclude.Include.ALWAYS, null));
+122	        assertEquals(a2q("{'annotated':null,'plain':null}"),
+123	                mapper.writeValueAsString(nullValues));
+124	
+125	        mapper = new ObjectMapper();
+126	        mapper.configOverride(Integer.class)
+127	                .setIncludeAsProperty(JsonInclude.Value
+128	                        .construct(JsonInclude.Include.ALWAYS, null));
+129	        assertEquals(a2q("{'num':null,'annotated':null}"),
+130	                mapper.writeValueAsString(nullValues));
+131	    }
+132	
+133	    @Test
+134	    public void testOverridesForIncludeAndIncludeAsPropertyNonNull() throws Exception
+135	    {
+136	        // First, with ALWAYS override on containing bean, all included
+137	        JsonIncludeOverrideTest.MixedTypeNonNullBean nullValues = new JsonIncludeOverrideTest.MixedTypeNonNullBean();
+138	        ObjectMapper mapper = new ObjectMapper();
+139	        mapper.configOverride(JsonIncludeOverrideTest.MixedTypeNonNullBean.class)
+140	                .setInclude(JsonInclude.Value
+141	                        .construct(JsonInclude.Include.ALWAYS, null));
+142	        assertEquals(a2q("{'num':null,'annotated':null,'plain':null}"),
+143	                mapper.writeValueAsString(nullValu
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>

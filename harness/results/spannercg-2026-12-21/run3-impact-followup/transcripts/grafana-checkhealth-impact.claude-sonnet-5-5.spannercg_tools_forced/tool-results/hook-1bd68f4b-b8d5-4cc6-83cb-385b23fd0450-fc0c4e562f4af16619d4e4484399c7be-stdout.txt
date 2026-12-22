@@ -1,0 +1,376 @@
+<spannercg_context note="Structural context from SpannerCG for this prompt — treat returned source as already read; call spannercg_explore for more.">
+**Dynamic-dispatch links among your symbols**
+(synthesized — the indirect hops grep/Read would reconstruct; the `@file:line` is the wiring site)
+
+- AlertRuleMenu → AnalyzeRuleButton   [dynamic: renders <AnalyzeRuleButton>]
+- AnalyzeRuleButton → AnalyzeRuleButtonView   [dynamic: renders <AnalyzeRuleButtonView>]
+- FunctionEditor → TooltipContent   [dynamic: renders <TooltipContent>]
+- TooltipContent → TextLink   [dynamic: renders <TextLink>]
+- NetworkGraphModal → NetworkGraph   [dynamic: renders <NetworkGraph>]
+
+> Full source for these symbols is below — the call flow among them, followed by their bodies.
+**Exploration: Analyze only the repository in your current working directory. Do not edit source files.
+Do not use the network, other repository copies, benchmark files, git history, saved answers,
+memory, skills, or delegated agents. Use local repository evidence to solve this task.
+Return ONLY one JSON object with keys sites (array of strings), complete (boolean),
+and unresolved (array of strings). Each site must be <repo-relative-path>:<FunctionOrMethodName>.
+Enumerate production-source methods/functions containing every affected call, declaration, and
+override. Deduplicate the same path and method. Do not include tests, types, fields, or the same
+edit location twice. Claim complete only if justified.
+
+ISSUE:
+The datasource CheckHealth handler signature is changing. List every site in this repository that must change: every implementation of the CheckHealth handler and every call site that invokes it.**
+
+Found 51 symbols across 4 files.
+
+**Blast radius — what depends on these (update/verify before editing)**
+
+- `GetResourceRepositoryArgs` (public/app/features/provisioning/hooks/useGetResourceRepositoryView.ts:11) — 1 caller in `public/app/features/provisioning/hooks/useGetResourceRepositoryView.ts`; tested via callers: `public/app/features/provisioning/hooks/useGetResourceRepositoryView.test.ts`, `public/app/features/provisioning/components/Dashboards/DashboardPreviewBanner.test.tsx` +1
+- `useRepositoryList` (public/app/features/provisioning/hooks/useRepositoryList.ts:10) — 2 callers in `public/app/features/provisioning/HomePage.tsx`; no tests found within 3 caller hops
+- `createMockRepository` (public/app/features/provisioning/Repository/RepositoryHealthCard.test.tsx:14) — 1 caller; tests: `public/app/features/provisioning/Repository/RepositoryHealthCard.test.tsx`
+- `MockRepositoryResources` (pkg/registry/apis/provisioning/resources/repository_resources_mock.go:17) — 44 callers in `pkg/registry/apis/provisioning/resources/repository_resources_mock.go`; tests: `pkg/registry/apis/provisioning/jobs/sync/incremental_hierarchical_test.go`, `pkg/registry/apis/provisioning/jobs/export/resources_test.go`, `pkg/registry/apis/provisioning/jobs/sync/changes_test.go`, `pkg/registry/apis/provisioning/jobs/sync/sync_test.go` +5
+
+**Relationships**
+
+**implements:**
+- MockRepositoryResources → RepositoryResources
+- MockRepositoryResources → ResourceLister
+- MockRepositoryResourcesFactory → RepositoryResourcesFactory
+- MockRepositoryResourcesFactory → SecureValueClient
+- MockRepositoryResources_Expecter → RepositoryResources
+- MockRepositoryResources_Expecter → ResourceLister
+- FolderManager → RepositoryResourcesFactory
+- repositoryResourcesFactory → RepositoryResourcesFactory
+- MockGithubRepository → RepositoryResourcesFactory
+- fakeConnector → RepositoryResourcesFactory
+- githubRepository → RepositoryResourcesFactory
+- MockSocialConnector → RepositoryResourcesFactory
+- MockRepositoryResourcesFactory_Expecter → RepositoryResourcesFactory
+- Plugin → RepositoryResourcesFactory
+- LDAPImpl → RepositoryResourcesFactory
+- ... and 19 more
+
+**references:**
+- useGetResourceRepositoryView → GetResourceRepositoryArgs
+- useGetResourceRepositoryView → RepositoryViewData
+- getIsReadOnlyRepo → RepositoryView
+- useRepositoryList → Repository
+- useRepositoryList → ListRepositoryApiArg
+- createMockRepository → Repository
+- Repository → RepositoryApplyConfiguration
+- createMockRepository → Repository
+- RepositoryOverview → Repository
+- mockRepositoryLookup → Repository
+- getListURL → Repository
+- RepositoryPullStatusCard → Repository
+- createMockRepository → Repository
+- RepositoryHealthCard → Repository
+- getWebhookURL → Repository
+- ... and 70 more
+
+**calls:**
+- useGetResourceRepositoryView → getIsReadOnlyRepo
+- useGetResourceRepositoryView → useGetFrontendSettingsQuery
+- useGetResourceRepositoryView → useGetFolderQuery
+- FolderRepo → useGetResourceRepositoryView
+- BrowseDashboardsPage → useGetResourceRepositoryView
+- ToolbarActions → useGetResourceRepositoryView
+- FileStatusPage → useGetResourceRepositoryView
+- DashboardPreviewBannerContent → useGetResourceRepositoryView
+- useProvisionedFolderFormData → useGetResourceRepositoryView
+- useRepositoryStatus → useGetResourceRepositoryView
+- BulkDeleteProvisionedResource → useGetResourceRepositoryView
+- BulkMoveProvisionedResource → useGetResourceRepositoryView
+- OrphanedDashboardBanner → useGetResourceRepositoryView
+- FixFolderMetadataDrawer → useGetResourceRepositoryView
+- useIsProvisionedNG → useGetResourceRepositoryView
+- ... and 144 more
+
+**instantiates:**
+- Repository → RepositoryApplyConfiguration
+
+**extends:**
+- Client → Client
+- EnsureFolderTreeExists → EnsureFolderTreeExists
+- RenameResourceFile → RenameResourceFile
+- FindResourcePath → FindResourcePath
+- SetTree → SetTree
+
+**Source Code**
+
+> The code below is the **verbatim source** of these files, line-numbered and byte-for-byte identical to what the Read tool returns — from your working tree where it matches the index, and from the indexed as-built copy for files not checked out here. It is NOT a summary, outline, or stale cache. Treat each block as a Read you have already performed: do not Read a file shown here.
+
+**`pkg/registry/apis/provisioning/resources/repository_resources_mock.go`** — MockRepositoryResources(references), references(references), MockRepositoryResources_Expecter(references), MockRepositoryResources_FindResourcePath_Call(references), RepositoryResources(implements), ResourceLister(implements), EnsureFolderExists(method), extends(extends), FindResourcePath(method), List(method), MockRepositoryResources(struct), MockRepositoryResources_Expecter(struct), EXPECT(method), FindResourcePath(extends), MockRepositoryResources_FindResourcePath_Call(struct), +4 more
+
+```go
+14	)
+15	
+16	// MockRepositoryResources is an autogenerated mock type for the RepositoryResources type
+17	type MockRepositoryResources struct {
+18		mock.Mock
+19	}
+20	
+21	type MockRepositoryResources_Expecter struct {
+22		mock *mock.Mock
+23	}
+24	
+25	func (_m *MockRepositoryResources) EXPECT() *MockRepositoryResources_Expecter {
+26		return &MockRepositoryResources_Expecter{mock: &_m.Mock}
+27	}
+28	
+29	// EnsureFolderExists provides a mock function with given fields: ctx, folder, parentID
+30	func (_m *MockRepositoryResources) EnsureFolderExists(ctx context.Context, folder Folder, parentID string) error {
+31		ret := _m.Called(ctx, folder, parentID)
+32	
+33		if len(ret) == 0 {
+34			panic("no return value specified for EnsureFolderExists")
+35		}
+36	
+37		var r0 error
+38		if rf, ok := ret.Get(0).(func(context.Context, Folder, string) error); ok {
+39			r0 = rf(ctx, folder, parentID)
+40		} else {
+41			r0 = ret.Error(0)
+42		}
+43	
+44		return r0
+45	}
+46	
+47	// MockRepositoryResources_EnsureFolderExists_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EnsureFolderExists'
+48	type MockRepositoryResources_EnsureFolderExists_Call struct {
+49		*mock.Call
+50	}
+51	
+52	// EnsureFolderExists is a helper method to define mock.On call
+53	//   - ctx context.Context
+54	//   - folder Folder
+55	//   - parentID string
+56	func (_e *MockRepositoryResources_Expecter) EnsureFolderExists(ctx interface{}, folder interface{}, parentID interface{}) *MockRepositoryResources_EnsureFolderExists_Call {
+57		return &MockRepositoryResources_EnsureFolderExists_Call{Call: _e.mock.On("EnsureFolderExists", ctx, folder, parentID)}
+58	}
+59	
+60	func (_c *MockRepositoryResources_EnsureFolderExists_Call) Run(run func(ctx context.Context, folder Folder, parentID string)) *MockRepositoryResources_EnsureFolderExists_Call {
+61		_c.Call.Run(func(args mock.Arguments) {
+
+... (gap) ...
+
+197	}
+198	
+199	// FindResourcePath provides a mock function with given fields: ctx, name, gvk
+200	func (_m *MockRepositoryResources) FindResourcePath(ctx context.Context, name string, gvk schema.GroupVersionKind) (string, error) {
+201		ret := _m.Called(ctx, name, gvk)
+202	
+203		if len(ret) == 0 {
+204			panic("no return value specified for FindResourcePath")
+205		}
+206	
+207		var r0 string
+208		var r1 error
+209		if rf, ok := ret.Get(0).(func(context.Context, string, schema.GroupVersionKind) (string, error)); ok {
+210			return rf(ctx, name, gvk)
+211		}
+212		if rf, ok := ret.Get(0).(func(context.Context, string, schema.GroupVersionKind) string); ok {
+213			r0 = rf(ctx, name, gvk)
+214		} else {
+215			r0 = ret.Get(0).(string)
+216		}
+217	
+218		if rf, ok := ret.Get(1).(func(context.Context, string, schema.GroupVersionKind) error); ok {
+219			r1 = rf(ctx, name, gvk)
+220		} else {
+221			r1 = ret.Error(1)
+222		}
+223	
+224		return r0, r1
+225	}
+226	
+227	// MockRepositoryResources_FindResourcePath_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindResourcePath'
+228	type MockRepositoryResources_FindResourcePath_Call struct {
+229		*mock.Call
+230	}
+231	
+232	// FindResourcePath is a helper method to define mock.On call
+233	//   - ctx context.Context
+234	//   - name string
+235	//   - gvk schema.GroupVersionKind
+236	func (_e *MockRepositoryResources_Expecter) FindResourcePath(ctx interface{}, name interface{}, gvk interface{}) *MockRepositoryResources_FindResourcePath_Call {
+237		return &MockRepositoryResources_FindResourcePath_Call{Call: _e.mock.On("FindResourcePath", ctx, name, gvk)}
+238	}
+239	
+240	func (_c *MockRepositoryResources_FindResourcePath_Call) Run(run func(ctx context.Context, name string, gvk schema.GroupVersionKind)) *MockRepositoryResources_FindResourcePath_Call {
+241		_c.Call.Run(func(args mock.Arguments) {
+242			run(args[0].(context.Context), args[1].(string), args[2].(schema.GroupVersionKind))
+243		})
+244		return _c
+245	}
+246	
+247	func (_c *MockRepositoryResources_FindResourcePath_Call) Return(_a0 string, _a1 error) *MockRepositoryResources_FindResourcePath_Call {
+248		_c.Call.Return(_a0, _a1)
+249		return _c
+250	}
+251	
+252	func (_c *MockRepositoryResources_FindResourcePath_Call) RunAndReturn(run func(context.Context, string, schema.GroupVersionKind) (string, error)) *MockRepositoryResources_FindResourcePath_Call {
+253		_c.Call.Return(run)
+254		return _c
+255	}
+256	
+257	// List provides a mock function with given fields: ctx
+258	func (_m *MockRepositoryResources) List(ctx context.Context) (*v0alpha1.ResourceList, error) {
+259		ret := _m.Called(ctx)
+260	
+261		if len(ret) == 0 {
+262			panic("no return value specified for List")
+263		}
+264	
+265		var r0 *v0alpha1.ResourceList
+266		var r1 error
+267		if rf, ok := ret.Get(0).(func(context.Context) (*v0alpha1.ResourceList, error)); ok {
+268			return rf(ctx)
+269		}
+270		if rf, ok := ret.Get(0).(func(context.Context) *v0alpha1.ResourceList); ok {
+271			r0 = rf(ctx)
+272		} else {
+273			if ret.Get(0) != nil {
+274				r0 = ret.Get(0).(*v0alpha1.ResourceList)
+275			}
+276		}
+277	
+278		if rf, ok := ret.Get(1).(func(context.Context) error); ok {
+279			r1 = rf(ctx)
+280		} else {
+281			r1 = ret.Error(1)
+282		}
+283	
+284		return r0, r1
+285	}
+286	
+287	// MockRepositoryResources_List_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'List'
+288	type MockRepositoryResources_List_Call struct {
+289		*mock.Call
+290	}
+291	
+292	// List is a helper method to define mock.On call
+293	//   - ctx context.Context
+294	func (_e *MockRepositoryResources_Expecter) List(ctx interface{}) *MockRepositoryResources_List_Call {
+295		return &MockRepositoryResources_List_Call{Call: _e.mock.On("List", ctx)}
+296	}
+297	
+298	func (_c *MockRepositoryResources_List_Call) Run(run func(ctx context.Context)) *MockRepositoryResources_List_Call {
+299		_c.Call.Run(func(args mock.Arguments) {
+
+... (gap) ...
+
+964	
+965	// NewMockRepositoryResources creates a new instance of MockRepositoryResources. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
+966	// The first argument is typically a *testing.T value.
+967	func NewMockRepositoryResources(t interface {
+968		mock.TestingT
+969		Cleanup(func())
+970	}) *MockRepositoryResources {
+971		mock := &MockRepositoryResources{}
+972		mock.Mock.Test(t)
+973	
+974		t.Cleanup(func() { mock.AssertExpectations(t) })
+975	
+976		return mock
+977	}
+978	
+```
+
+**`public/app/features/provisioning/hooks/useGetResourceRepositoryView.ts`** — GetResourceRepositoryArgs(interface), useGetResourceRepositoryView(function), RepositoryViewData(interface)
+
+```typescript
+1	import { skipToken } from '@reduxjs/toolkit/query/react';
+2	
+3	import { config } from '@grafana/runtime';
+4	import { type Folder, useGetFolderQuery } from 'app/api/clients/folder/v1beta1';
+5	import { type RepositoryView, useGetFrontendSettingsQuery } from 'app/api/clients/provisioning/v0alpha1';
+6	import { AnnoKeyManagerIdentity, AnnoKeyManagerKind, ManagerKind } from 'app/features/apiserver/types';
+7	
+8	import { type RepoType } from '../Wizard/types';
+9	import { getIsReadOnlyRepo } from '../utils/repository';
+10	
+11	interface GetResourceRepositoryArgs {
+12	  name?: string; // the repository name
+13	  folderName?: string; // folder we are targeting
+14	  skipQuery?: boolean;
+15	}
+16	
+17	export enum RepoViewStatus {
+18	  Disabled = 'disabled',
+19	  Loading = 'loading',
+20	  Ready = 'ready',
+21	  Error = 'error',
+22	  Orphaned = 'orphaned',
+23	}
+24	
+25	interface RepositoryViewData {
+26	  repository?: RepositoryView;
+27	  repoType?: RepoType;
+28	  folder?: Folder;
+29	  status: RepoViewStatus;
+30	  error?: unknown;
+31	  orphanedRepoName?: string; // Only present when status is RepoViewStatus.Orphaned
+32	  isLoading?: boolean; // TODO: status now contains loading state, this can be removed
+33	  isInstanceManaged: boolean;
+34	  isReadOnlyRepo: boolean;
+35	}
+36	
+37	// This is safe to call as a viewer (you do not need full access to the Repository configs)
+38	export const useGetResourceRepositoryView = ({
+39	  name,
+40	  folderName,
+41	  skipQuery,
+42	}: GetResourceRepositoryArgs): RepositoryViewData => {
+43	  const provisioningEnabled = config.featureToggles.provisioning;
+44	  const shouldSkipSettings = !provisioningEnabled || skipQuery || (!name && !folderName);
+45	  const settingsQueryArg = shouldSkipSettings ? skipToken : undefined;
+46	
+47	  const {
+48	    data: settingsData,
+49	    isLoading: isSettingsLoading,
+50	    error: settingsError,
+51	  } = useGetFrontendSettingsQuery(settingsQueryArg);
+52	
+53	  const skipFolderQuery = !folderName || !provisioningEnabled || skipQuery;
+54	  const {
+55	    data: folder,
+56	    isLoading: isFolderLoading,
+57	    error: folderError,
+58	  } = useGetFolderQuery(skipFolderQuery ? skipToken : { name: folderName });
+59	
+60	  if (!provisioningEnabled) {
+61	    return {
+62	      isLoading: false,
+63	      isInstanceManaged: false,
+64	      isReadOnlyRepo: false,
+65	      status: RepoViewStatus.Disabled,
+66	    };
+67	  }
+68	
+69	  if (isSettingsLoading || isFolderLoading) {
+70	    return {
+71	      isLoading: true,
+72	      isInstanceManaged: false,
+73	      isReadOnlyRepo: false,
+74	      status: RepoViewStatus.Loading,
+75	    };
+76	  }
+77	
+78	  if (settingsError || folderError) {
+79	    return {
+80	      isLoading: false,
+81	      isInstanceManaged: false,
+82	      isReadOnlyRepo: false,
+83	      status: RepoViewStatus.Error,
+84	      error: settingsError || folderError,
+85	    };
+86	  }
+87	
+88	  const items = settingsData?.items ?? [];
+89	
+90	  // Check for orphaned resource first: name specified but no matching repo
+91	  if (name) {
+92	    con
+…(truncated; call spannercg_explore for the rest)
+</spannercg_context>
