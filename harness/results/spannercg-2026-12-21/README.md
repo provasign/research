@@ -70,7 +70,7 @@ saving did not appear, and where the graph was used, cost went up.
 | SpannerCG | `@google-cloud/spannercg` 0.1.19 (npm), repository commit `0be8aa4`, run on Node 26 |
 | SpannerCG backend | local store (`.spannercg/` in the checkout); no Spanner instance. Checked against Spanner Omni afterwards: same answers (see below) |
 | SCIP indexes for SpannerCG | `scip-go` 0.2.10, `scip-python` 0.6.8, `scip-typescript` 0.6.2, `scip-java` 0.12.3; every source document covered on every repository (index output kept per cell in `results.json`, `spannercg_index`) |
-| Prism | v2.14.0, CLI only (no MCP), installed by `prism init` with its CLI steering |
+| Prism | v2.14.0, CLI only (no MCP). Installed by `prism init`; the steering text is the harness's CLI wording, not the block `prism init --interface cli` ships (see Prism setup notes) |
 | Native | Claude Code with no context tool and no steering files |
 
 ### SpannerCG setup, and every way it differs from a default install
@@ -303,6 +303,16 @@ against 3.64x), but an agent has to pick the right name and depth and still filt
 `omni-check/ceiling.txt`.
 
 ## Prism setup notes
+
+- **Deviation from a default install: the steering text.** The `prism_cli` arm runs
+  `prism init --harness claude --yes` and `prism index`, removes `.mcp.json`, and replaces the steering
+  block `prism init` wrote in `CLAUDE.md` with the harness's own CLI wording (`CLI_STEERING` in
+  `runners/run_e2e.py`; the text is in every Prism transcript). That wording is Prism's MCP steering block
+  with the MCP route replaced by shell commands. It is not the block `prism init --interface cli` writes.
+  Both tell the agent to run `prism change-impact` first on a rename or signature change; the shipped CLI
+  block states it as "MUST" and the harness block does not. The shipped CLI block was not run on these
+  beds, so the Prism figures here are for the harness wording. SpannerCG ran with the steering its
+  installer and plugin ship, plus the deviations listed under Setup.
 
 - On grafana, `prism index` reports name-based gaps in the frontend TypeScript (dependencies not
   installed) and one Go build-tool package (`pkg/build/daggerbuild/msi`). Neither is code the two grafana
