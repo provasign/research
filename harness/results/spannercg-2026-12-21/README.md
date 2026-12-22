@@ -30,8 +30,8 @@ Costs are task cost in dollars (startup excluded, see Method), relative to nativ
   native.
 - **Forced to use the graph** (grep, rg, find, Grep and Glob blocked by a hook that points to
   `spannercg_explore`), cost rose to 3.64x native and answers got less complete. On the questions SpannerCG's
-  own guide names as its strength ("What breaks if I change the signature of ...?"), each graph answer was
-  20-26 KB; a forced session read 25-188 KB of graph answers, carried in the conversation for every later
+  own guide names as its strength ("What breaks if I change the signature of ...?"), each `spannercg_explore`
+  answer was 17-27 KB (median 24 KB); a forced session read 25-188 KB of graph answers, carried in the conversation for every later
   request. Only one task came in under native (`jackson-serialize`, 0.95x, one graph call).
 
 What this does **not** show: that Google's numbers are wrong for Google's tasks. Their figure is a best case
@@ -116,7 +116,9 @@ plus that startup difference; single cells on identical setups vary by 40-70% ru
 Folder `run2-impact-suite-forced`. Nine questions of the form "The `X.y` method signature is changing.
 List every site in the production source tree that must change", the shape SpannerCG's guide gives as an
 example. No edits. Repositories: jackson-databind, guava (Java), typeorm (TypeScript), django (Python),
-grafana (Go). Graph calls count `spannercg_explore` tool calls plus `spannercg explore` shell commands.
+grafana (Go). Graph calls count `spannercg_explore` tool calls plus `spannercg` shell commands (`explore`, and on guava and
+typeorm also `query`, `callers` and `impact`). The 29 `spannercg_explore` answers were 17-27 KB each (median
+24 KB); the shell commands returned 0-26 KB.
 
 | task | oracle sites | native | prism_cli | spannercg_forced |
 |---|---:|---|---|---|
@@ -183,3 +185,11 @@ message and tool call, every tool result, and the steering files and hook output
 the operator's account records (session context, raw request payloads, prompt snapshots, installed skill
 and agent listings), and replace the home directory and user name. Costs do not depend on what was
 dropped: per-request token counts are in `results.json`.
+
+## Relation to CodeGraph
+
+SpannerCG's README states it is derived from CodeGraph by Colby Mchenry (MIT), and its LICENSE keeps both
+copyright notices. Google's announcement does not mention CodeGraph. `tools/compare_codegraph.py` compares
+the two source trees by path, ignoring the Google license header SpannerCG adds to each file:
+66 of SpannerCG's 218 code files under `src/` are identical to CodeGraph v1.5.0 apart from that header (95 of
+250 counting grammar and query files). The file list is in `tools/codegraph-comparison.txt`.
