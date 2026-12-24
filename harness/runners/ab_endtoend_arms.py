@@ -55,11 +55,10 @@ PRISM_BIN_FOR_ARM = {
 if os.environ.get("PRISM_INIT_BIN"):
     PRISM_BIN_FOR_ARM["prism_init"] = os.environ["PRISM_INIT_BIN"]
     PRISM_BIN_FOR_ARM["prism_cli"] = os.environ["PRISM_INIT_BIN"]
-    PRISM_BIN_FOR_ARM["prism_cli_shipped"] = os.environ["PRISM_INIT_BIN"]
-# The same shipped setup on a second build, to compare two versions of the
+# The same CLI setup on a second build, to compare two versions of the
 # product's own steering text in one interleaved run (2026-12-24).
 if os.environ.get("PRISM_INIT_BIN_B"):
-    PRISM_BIN_FOR_ARM["prism_cli_shipped_b"] = os.environ["PRISM_INIT_BIN_B"]
+    PRISM_BIN_FOR_ARM["prism_cli_b"] = os.environ["PRISM_INIT_BIN_B"]
 
 
 def _fail_no_prism():
@@ -143,25 +142,16 @@ ARMS = {
         "allowed": _EDIT_AND_BUILD,
         "mcp": "__worktree__",
     },
-    # CLI-only prism (2026-10-17, Topo: "running prism as CLI will be better than
-    # MCP"): the same `prism init` and `prism index` as prism_init, then the MCP
-    # server config is removed, CLAUDE.md carries a CLI-only steering block, and
-    # `prism` is on the agent's PATH. No tool schema or MCP instructions in the
-    # startup prefix; every prism call is a Bash call. See run_e2e._index_graph.
+    # Prism's CLI interface exactly as `prism init --interface cli` leaves it,
+    # then `prism index`; `prism` is on the agent's PATH and no MCP server
+    # exists. The steering block is the product's own, untouched. prism_cli_b
+    # is the same on a second build. See run_e2e._index_graph.
     "prism_cli": {
         "guidance": "",
         "allowed": _EDIT_AND_BUILD,
         "mcp": None,
     },
-    # Prism's CLI interface exactly as `prism init --interface cli` leaves it
-    # (2026-12-22): the steering block is the product's own, untouched. The
-    # prism_cli arm above replaces that block with the harness's CLI_STEERING.
-    "prism_cli_shipped": {
-        "guidance": "",
-        "allowed": _EDIT_AND_BUILD,
-        "mcp": None,
-    },
-    "prism_cli_shipped_b": {
+    "prism_cli_b": {
         "guidance": "",
         "allowed": _EDIT_AND_BUILD,
         "mcp": None,
