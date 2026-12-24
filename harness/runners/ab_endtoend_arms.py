@@ -56,6 +56,10 @@ if os.environ.get("PRISM_INIT_BIN"):
     PRISM_BIN_FOR_ARM["prism_init"] = os.environ["PRISM_INIT_BIN"]
     PRISM_BIN_FOR_ARM["prism_cli"] = os.environ["PRISM_INIT_BIN"]
     PRISM_BIN_FOR_ARM["prism_cli_shipped"] = os.environ["PRISM_INIT_BIN"]
+# The same shipped setup on a second build, to compare two versions of the
+# product's own steering text in one interleaved run (2026-12-24).
+if os.environ.get("PRISM_INIT_BIN_B"):
+    PRISM_BIN_FOR_ARM["prism_cli_shipped_b"] = os.environ["PRISM_INIT_BIN_B"]
 
 
 def _fail_no_prism():
@@ -153,6 +157,11 @@ ARMS = {
     # (2026-12-22): the steering block is the product's own, untouched. The
     # prism_cli arm above replaces that block with the harness's CLI_STEERING.
     "prism_cli_shipped": {
+        "guidance": "",
+        "allowed": _EDIT_AND_BUILD,
+        "mcp": None,
+    },
+    "prism_cli_shipped_b": {
         "guidance": "",
         "allowed": _EDIT_AND_BUILD,
         "mcp": None,

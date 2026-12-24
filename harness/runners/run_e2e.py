@@ -453,7 +453,7 @@ def _index_graph(wt: Path, arm: str, task=None):
     if arm.startswith("spannercg"):
         _spannercg_setup(wt, task, arm)
         return
-    if arm == "prism_cli_shipped":
+    if arm in ("prism_cli_shipped", "prism_cli_shipped_b"):
         # The CLI interface as shipped: `prism init --interface cli` and nothing
         # else. The steering block in CLAUDE.md is the product's; the harness
         # only checks that it is the CLI block and that no MCP server exists.
@@ -479,7 +479,7 @@ def _index_graph(wt: Path, arm: str, task=None):
         end = text.find("<!-- prism:end -->", start)
         end = len(text) if end < 0 else end + len("<!-- prism:end -->\n")
         md.write_text(text[:start].rstrip("\n") + "\n" + CLI_STEERING + text[end:])
-    if arm in ("prism_cli", "prism_cli_shipped"):
+    if arm in ("prism_cli", "prism_cli_shipped", "prism_cli_shipped_b"):
         env, _ = _agent_env(wt, task)
         # grafana impact tasks (Go handler questions): the frontend's TypeScript
         # deps and one Go build-tool package (pkg/build/daggerbuild/msi) leave
@@ -970,7 +970,7 @@ def _run_cloud(model: str, arm: str, wt: Path, task) -> dict:
                   + task["problem_statement"])
     cmd = _cloud_cmd(model, arm, wt, prompt)
     env, runtimes = _agent_env(wt, task)
-    if arm in ("prism_cli", "prism_cli_shipped") or arm.startswith("spannercg"):
+    if arm in ("prism_cli", "prism_cli_shipped", "prism_cli_shipped_b") or arm.startswith("spannercg"):
         cli_dir = str(_prism_cli_bin_dir(arm)) if arm.startswith("prism_cli") else str(SPANNERCG_BIN_DIR)
         env["PATH"] = cli_dir + ":" + env.get("PATH", "")
         if env.get("E2E_PINNED_PATH"):
