@@ -1,6 +1,6 @@
 # SpannerCG vs. native Claude Code vs. Prism: does a code graph cut agent cost by 50%?
 
-Runs 2026-12-21 and 2026-12-22. Google's SpannerCG announcement (Google Cloud blog, 2026-12-19) says that, in internal A/B
+Runs 2026-12-21 to 2026-12-24. Google's SpannerCG announcement (Google Cloud blog, 2026-12-19) says that, in internal A/B
 tests on open-source repositories, "SpannerCG allows AI coding agents to use up to 50% fewer tokens and make
 up to 65% fewer tool calls". Google has not published the repositories, tasks, model or harness behind that
 figure.
@@ -11,27 +11,53 @@ transcript is in this folder).
 
 **Result: the claim did not reproduce on either bed.**
 
-| | native Claude Code | Prism CLI v2.14.0 | SpannerCG 0.1.19 |
+| | native Claude Code | Prism CLI, as shipped | SpannerCG 0.1.19 |
 |---|---:|---:|---:|
-| Run 1: 10 change tasks, SpannerCG as installed | 1.00 | 0.89x | 0.95x (graph used in 0 of 10 cells) |
+| Run 1: 10 change tasks, SpannerCG as installed | 1.00 | 0.87x (v2.14.0) | 0.95x (graph used in 0 of 10 cells) |
 | Run 1: same tasks, SpannerCG with a graph-first prompt line | 1.00 | | 1.05x (graph used in 4 of 10 cells) |
 | Run 4: same tasks, SpannerCG's Claude Code plugin | 1.00 | | 1.03x (graph used in 3 of 10 cells) |
-| Run 3: 9 change-impact questions, SpannerCG as installed | 1.00 | 0.82x | 1.12x (graph used in 0 of 9 cells) |
+| Run 3: 9 change-impact questions, SpannerCG as installed | 1.00 | 1.02x (v2.14.0) | 1.12x (graph used in 0 of 9 cells) |
 | Run 3: same questions, SpannerCG's Claude Code plugin (its skill barred by the task prompt, see run 3) | 1.00 | | 1.16x (graph used in 0 of 9 cells) |
 | Run 2: same questions, SpannerCG forced (search blocked), `explore` only | 1.00 | | **3.64x** |
 | Run 3: same questions, forced, with its `callers` and `impact` tools switched on | 1.00 | | **2.27x** |
+| Run 7: same questions, three sessions each, Prism after a fix | 1.00 | 0.76x (v2.15.1 code) | not run |
 
-On the nine change-impact questions:
+**Read the ratios on the nine questions with care (added 2026-12-24).** Runs 2, 3 and 5 share one native
+session per question. On `guava-forwarding-delegate` that session stopped early: it found 17% of the sites
+for $0.124. Three later native sessions found 98-100% and cost $0.278 to $0.444. The cheap session makes
+every other setup look dearer. The same runs without that question:
 
-| | native | Prism CLI | SpannerCG as installed | SpannerCG plugin | forced, `explore` only | forced + `callers`/`impact` |
+| | all 9 questions | without guava |
+|---|---:|---:|
+| Prism v2.14.0, as shipped | 1.02x | 0.84x |
+| Prism v2.14.0, harness wording | 0.82x | 0.70x |
+| SpannerCG as installed (graph never called) | 1.12x | 0.92x |
+| SpannerCG plugin (graph never called) | 1.16x | 0.89x |
+| SpannerCG forced, with `callers` and `impact` | 2.27x | 2.02x |
+| SpannerCG forced, `explore` only | 3.64x | 3.29x |
+
+The conclusion about the graph stands: on these questions, both setups that used it cost at least twice
+native. SpannerCG was not rerun with three sessions per question; Prism was (run 7), so 0.76x must not be set against SpannerCG's
+single-session figures.
+
+On the nine change-impact questions, one session each (runs 2, 3 and 5):
+
+| | native | Prism CLI, as shipped | SpannerCG as installed | SpannerCG plugin | forced, `explore` only | forced + `callers`/`impact` |
 |---|---:|---:|---:|---:|---:|---:|
-| complete answers (every oracle site found) | 5 of 9 | 6 of 9 | 4 of 9 | 4 of 9 | 1 of 9 | 4 of 9 |
+| complete answers (every oracle site found) | 5 of 9 | 7 of 9 | 4 of 9 | 4 of 9 | 1 of 9 | 4 of 9 |
 | mean recall / mean precision | 0.87 / 0.95 | 0.99 / 0.95 | 0.97 / 0.95 | 0.96 / 0.95 | 0.80 / 0.94 | 0.93 / 0.95 |
-| model requests | 59 | 34 | 54 | 65 | 165 | 105 |
+| model requests | 59 | 54 | 54 | 65 | 165 | 105 |
 
 Costs are task cost in dollars (startup excluded, see Method), relative to native on the same tasks.
-No SpannerCG setup came in below native on either bed, except as installed on the change tasks (0.95x),
-where the graph was never called.
+The Prism column is Prism as `prism init --interface cli` sets it up (runs 5 and 6, 2026-12-22). Runs 1
+and 2 ran Prism with a steering text written in the harness; with that text it measured 0.89x on the
+change tasks and 0.82x on the impact questions (6 of 9 complete, 34 model requests). Both are reported
+below; the shipped setup is the one a user gets.
+SpannerCG came in below native only where the graph was never called: as installed on the change tasks
+(0.95x), and as installed and as a plugin on the impact questions once guava is left out (0.92x and 0.89x).
+Those are search sessions, so the difference from native is agent variance. An earlier version of this
+page said no SpannerCG setup came in below native on the impact questions; that held only with the guava
+session included.
 
 - **As installed, the agent did not use the graph.** In 10 cells it never called `spannercg_explore`.
   SpannerCG's own prompt hook ran on every task, but its 12-16 KB answer exceeds what Claude Code puts
@@ -41,11 +67,11 @@ where the graph was never called.
   ones**, and cost rose to 1.05x native. On the four tasks where it did call the graph, cost was 1.08x-1.39x
   native.
 - **With the plugin instead of the installer** (run 4, run 3), the result is the same: the graph is called
-  in 3 of 19 cells, and cost is 1.03x and 1.16x native. On the change tasks the skill is listed and never
+  in 3 of 19 cells, and cost is 1.03x and 1.16x native (0.89x without guava). On the change tasks the skill is listed and never
   invoked. On the impact questions the task prompt rules skills out (see run 3), so that half tests only
   the plugin's MCP server and its instructions.
 - **On the change-impact questions, as installed and not forced** (run 3), the agent never called the graph
-  and cost 1.12x native.
+  and cost 1.12x native (0.92x without guava).
 - **Forced, with SpannerCG's `callers` and `impact` tools switched on** (run 3; they are off by default),
   cost was 2.27x native, down from 3.64x with `explore` alone, and recall rose from 0.80 to 0.93. These
   tools fit the question better: one `callers` answer is a few KB, not 24 KB. It is still more than
@@ -70,7 +96,7 @@ saving did not appear, and where the graph was used, cost went up.
 | SpannerCG | `@google-cloud/spannercg` 0.1.19 (npm), repository commit `0be8aa4`, run on Node 26 |
 | SpannerCG backend | local store (`.spannercg/` in the checkout); no Spanner instance. Checked against Spanner Omni afterwards: same answers (see below) |
 | SCIP indexes for SpannerCG | `scip-go` 0.2.10, `scip-python` 0.6.8, `scip-typescript` 0.6.2, `scip-java` 0.12.3; every source document covered on every repository (index output kept per cell in `results.json`, `spannercg_index`) |
-| Prism | v2.14.0, CLI only (no MCP). Installed by `prism init`; the steering text is the harness's CLI wording, not the block `prism init --interface cli` ships (see Prism setup notes) |
+| Prism | v2.14.0 in runs 1 to 6, CLI only (no MCP); later builds in runs 7 and 8, named there. Two setups: arm `prism_cli_shipped` (runs 5 and 6) is `prism init --interface cli` untouched; arm `prism_cli` (runs 1 and 2) is `prism init` with the steering text replaced by the harness's CLI wording (see Prism setup notes) |
 | Native | Claude Code with no context tool and no steering files |
 
 ### SpannerCG setup, and every way it differs from a default install
@@ -253,6 +279,117 @@ Tokens processed 1.00x native, tool calls 0.85x, model requests 0.88x. The plugi
 every session and invoked in none. Two attempts at one cell failed before any model call (the Maven build
 behind the SCIP index could not reach Maven Central); they are in `errors/` and were rerun.
 
+## Runs 5 and 6: Prism as shipped (2026-12-22)
+
+Folders `run5-impact-prism-shipped` and `run6-change-prism-shipped`. Arm `prism_cli_shipped`:
+`prism init --interface cli --harness claude --yes`, then `prism index`, nothing else. The steering block
+in `CLAUDE.md` is the one Prism ships ("You MUST use prism, not grep/rg/find, whenever you search for
+source code ..."); the harness checks that it is that block and that no MCP server is configured. The
+native and `prism_cli` cells are those of runs 1 and 2 (transcripts in those folders), so the comparison
+with native is across two days.
+
+| | native | Prism, harness wording (`prism_cli`) | Prism as shipped (`prism_cli_shipped`) |
+|---|---:|---:|---:|
+| 10 change tasks: solved | 10 | 10 | 10 |
+| 10 change tasks: task cost | $0.894 | $0.792 (0.89x) | $0.780 (0.87x) |
+| 10 change tasks: model requests / tool calls | 86 / 93 | 70 / 68 | 71 / 70 |
+| 9 impact questions: complete answers | 5 | 6 | 7 |
+| 9 impact questions: mean recall / mean precision | 0.87 / 0.95 | 0.99 / 0.95 | 0.99 / 0.95 |
+| 9 impact questions: task cost | $1.040 | $0.854 (0.82x) | $1.058 (1.02x) |
+| 9 impact questions: model requests / tool calls | 59 / 56 | 34 / 26 | 54 / 46 |
+| 9 impact questions: input tokens processed | 2,150,241 | 1,305,808 (0.61x) | 2,168,496 (1.01x) |
+| both beds: task cost | $1.935 | $1.645 (0.85x) | $1.839 (0.95x) |
+
+Per task, `prism_cli_shipped`:
+
+| impact question | result | change task | result |
+|---|---|---|---|
+| `jackson-jsonnode-get` | R 1.00 / P 1.00, $0.0394 (0.48x) | `seed__click__version_option_kwonly` | solved, $0.0576 (0.89x) |
+| `jackson-settable-set` | R 1.00 / P 1.00, $0.0451 (0.71x) | `seed__werkzeug__redirect_kwonly` | solved, $0.0512 (0.64x) |
+| `django-quotename` | R 1.00 / P 0.58, $0.1102 (1.13x) | `wide__chi__Routes_Match` | solved, $0.0318 (0.78x) |
+| `typeorm-driver-escape` | R 1.00 / P 1.00, $0.0374 (0.61x) | `seed__rich__stylize_kwonly` | solved, $0.0868 (1.39x) |
+| `jackson-writetypeprefix` | R 1.00 / P 1.00, $0.0471 (0.66x) | `wide__click__Command_invoke` | solved, $0.0441 (0.47x) |
+| `grafana-checkhealth-impact` | R 0.98 / P 1.00, $0.1841 (1.38x) | `wide__h3__EventStream_push` | solved, $0.0625 (1.03x) |
+| `grafana-querydata-impact` | R 0.93 / P 0.98, $0.1479 (0.82x) | `wide__werkzeug__HTTPException_get_headers` | solved, $0.0395 (0.74x) |
+| `jackson-serialize` | R 1.00 / P 1.00, $0.1603 (0.72x) | `wide__jackson-databind__JsonSerializer_isEmpty` | solved, $0.1159 (0.79x) |
+| `guava-forwarding-delegate` | R 1.00 / P 1.00, $0.2870 (2.31x) | `wide__jackson-databind__ContextualDeserializer_createContextual` | solved, $0.1719 (1.11x) |
+| | | `wide__jackson-databind__ContextualSerializer_createContextual` | solved, $0.1189 (0.87x) |
+
+- **Change tasks: no difference** between the two steering texts (0.87x and 0.89x).
+- **Impact questions: the same answers at a higher cost.** As shipped, Prism found the same share of
+  sites and cost 1.02x native, against 0.82x with the harness wording. The difference is in three
+  sessions. On `grafana-checkhealth-impact` neither Prism session ran `change-impact` (the bare name
+  `CheckHealth` matches 50 symbols); the harness-wording session then used `grep`, and the shipped
+  session, told not to, ran `prism search` ten times and filtered its output. On
+  `grafana-querydata-impact` the shipped session searched first and ran `change-impact` fifth; the
+  harness-wording session ran it first and answered. On `guava-forwarding-delegate` the shipped session
+  ran `change-impact` from `/tmp`, got an error, and repeated it. Prism was the first tool in all 19
+  shipped sessions.
+- Nine sessions per arm, one run each; single sessions vary by 40-70% run to run, so the gap between the
+  two Prism setups on the impact questions is not established. What the run does establish is that the
+  shipped setup did not show a cost saving on these nine questions on this day. It was cheaper than
+  native on 6 of the 9. Run 7 repeats the questions three times and explains the guava result.
+- The Mac running the benchmark slept twice during run 6 (67 minutes inside `wide__h3__EventStream_push`).
+  Sessions resumed where they stopped; with prompt caching off, cost does not depend on elapsed time.
+  Wall-clock times for that run are not usable.
+
+## Run 7: the impact questions three times, Prism after a fix (2026-12-23 and 2026-12-24)
+
+Folder `run7-impact-prism-fixed`. Run 5's 1.02x rested on one session per question, so we ran the nine
+questions three times per setup. Guava went first, on Prism v2.15.0 (`guava-v2.15.0-r1` to `-r3`), and the
+transcripts showed a bug in Prism: since v0.87.32, an answer too long for the agent's shell output was
+shortened in a way that dropped most callers' names and kept only line numbers. On
+`ForwardingObject.delegate` 79 of 374 methods were still named, and agents wrote scripts to rebuild the
+rest. We fixed it and ran the rest on the fixed build (commit `e27b5e3`, released as v2.15.1).
+
+Task cost is the total of three sessions. The native guava sessions are those of 2026-12-23; the fix does not touch
+them.
+
+| question | native | Prism, harness wording | Prism as shipped |
+|---|---:|---:|---:|
+| `jackson-jsonnode-get` | $0.227 | $0.122 (0.54x) | $0.104 (0.46x) |
+| `jackson-settable-set` | $0.259 | $0.137 (0.53x) | $0.131 (0.51x) |
+| `django-quotename` | $0.316 | $0.342 (1.08x) | $0.348 (1.10x) |
+| `typeorm-driver-escape` | $0.238 | $0.110 (0.46x) | $0.105 (0.44x) |
+| `jackson-writetypeprefix` | $0.242 | $0.143 (0.59x) | $0.142 (0.59x) |
+| `grafana-checkhealth-impact` | $0.403 | $0.342 (0.85x) | $0.486 (1.21x) |
+| `grafana-querydata-impact` | $0.430 | $0.445 (1.03x) | $0.546 (1.27x) |
+| `jackson-serialize` | $0.659 | $0.647 (0.98x) | $0.607 (0.92x) |
+| `guava-forwarding-delegate` | $1.072 | $0.519 (0.48x) | $0.458 (0.43x) |
+| **total** | **$3.846** | **$2.807 (0.73x)** | **$2.927 (0.76x)** |
+| complete answers | 18 of 27 | 21 of 27 | 21 of 27 |
+| mean recall / mean precision | 0.980 / 0.950 | 0.990 / 0.953 | 0.989 / 0.952 |
+| model requests | 199 | 116 | 127 |
+
+- **On v2.15.0, before the fix**, guava alone cost $0.775 (0.72x) with the harness wording and $0.895
+  (0.84x) as shipped, and 2 of 3 and 0 of 3 answers were complete. After it, all six were.
+- **These questions are no longer an independent test of Prism.** We found the bug by reading sessions
+  from this bed and then measured the fix on the same bed. Without guava, the shipped setup is 0.89x.
+- **Prism as shipped cost more than native on three questions**: both grafana ones and `django-quotename`.
+  On grafana `CheckHealth` it never ran `change-impact`; run 8 looks at that.
+
+## Run 8: the order of Prism's instructions (2026-12-24)
+
+Folder `run8-prism-steering-order`. No native or SpannerCG sessions. It compares two versions of the
+instructions `prism init --interface cli` writes, on otherwise identical builds. The current text
+(`prism_cli_shipped`) lists the search commands first and the change-impact rule after them. The new text
+(`prism_cli_shipped_b`) puts the change-impact rule first and says to run Prism from the repository root.
+Sessions of the two texts alternate per task. Both builds also write a shared folder path once in long
+answers, which v2.15.1 does not.
+
+| | sessions per text | current text | new text |
+|---|---:|---:|---:|
+| `grafana-checkhealth-impact` | 3 | $0.474 | $0.335 (0.71x) |
+| `grafana-querydata-impact` | 3 | $0.569 | $0.518 (0.91x) |
+| four change tasks and one bug fix | 1 each | $0.213, 5 of 5 solved | $0.208 (0.98x), 5 of 5 solved |
+| `jackson-serialize` | 1 | $0.169, complete | $0.088 (0.52x), complete |
+
+- `change-impact` ran in 3 of 3 `CheckHealth` sessions with the new text and in none with the current one.
+- On the grafana questions both texts missed 18 sites in total; the new text listed 2 wrong sites, the
+  current text none.
+- The new text shipped in v2.15.2. It was written after reading grafana sessions from run 7, so this is a
+  check on the case it was written for. It says nothing about cost against native.
+
 ## Local store vs. Spanner Omni
 
 Folder `omni-check`. No model calls. Every graph query the forced agents made in run 2 that can be replayed
@@ -310,9 +447,9 @@ against 3.64x), but an agent has to pick the right name and depth and still filt
   `runners/run_e2e.py`; the text is in every Prism transcript). That wording is Prism's MCP steering block
   with the MCP route replaced by shell commands. It is not the block `prism init --interface cli` writes.
   Both tell the agent to run `prism change-impact` first on a rename or signature change; the shipped CLI
-  block states it as "MUST" and the harness block does not. The shipped CLI block was not run on these
-  beds, so the Prism figures here are for the harness wording. SpannerCG ran with the steering its
-  installer and plugin ship, plus the deviations listed under Setup.
+  block states it as "MUST" and the harness block does not. SpannerCG ran with the steering its
+  installer and plugin ship, plus the deviations listed under Setup. Runs 5 and 6 therefore ran Prism
+  with its shipped block (arm `prism_cli_shipped`), and the summary table uses those figures.
 
 - On grafana, `prism index` reports name-based gaps in the frontend TypeScript (dependencies not
   installed) and one Go build-tool package (`pkg/build/daggerbuild/msi`). Neither is code the two grafana
@@ -338,6 +475,17 @@ python3 -u runners/run_arms.py --manifest <tools/run3-manifest.json> --out-dir r
     --arms native,prism_cli,spannercg_forced,spannercg_tools_forced,spannercg_plugin,spannercg
 python3 -u runners/run_arms.py --manifest <tools/run4-manifest.json> --out-dir results/run4 --stop-arm none \
     --arms native,prism_cli,spannercg,spannercg_first,spannercg_plugin
+# runs 5 and 6: Prism as shipped
+python3 -u runners/run_arms.py --manifest <tools/run5-manifest.json> --out-dir results/run5 --stop-arm none \
+    --arms native,prism_cli,prism_cli_shipped
+python3 -u runners/run_arms.py --manifest <tools/run6-manifest.json> --out-dir results/run6 --stop-arm none \
+    --arms native,prism_cli,prism_cli_shipped
+# run 7: three times, Prism built from e27b5e3 (v2.15.1); --tasks guava-forwarding-delegate for the guava folders
+python3 -u runners/run_arms.py --manifest <tools/run7-manifest.json> --out-dir results/run7-r1 --stop-arm none \
+    --arms native,prism_cli,prism_cli_shipped
+# run 8: two Prism builds that differ in the instructions prism init writes
+PRISM_INIT_BIN=/path/to/current PRISM_INIT_BIN_B=/path/to/new python3 -u runners/run_arms.py \
+    --manifest <tools/run8-manifest.json> --out-dir results/run8-r1 --arms prism_cli_shipped,prism_cli_shipped_b
 ```
 
 Omni check: `omni-check/prep.py` (host: checkouts and SCIP artifacts), `drive.py` and `ceiling.py` (inside a
