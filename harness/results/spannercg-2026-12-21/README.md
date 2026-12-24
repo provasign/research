@@ -444,7 +444,7 @@ against 3.64x), but an agent has to pick the right name and depth and still filt
 - **Deviation from a default install: the steering text.** The `prism_cli` arm runs
   `prism init --harness claude --yes` and `prism index`, removes `.mcp.json`, and replaces the steering
   block `prism init` wrote in `CLAUDE.md` with the harness's own CLI wording (`CLI_STEERING` in
-  `runners/run_e2e.py`; the text is in every Prism transcript). That wording is Prism's MCP steering block
+  `runners/run_e2e.py` at commit `80940590`, since removed; the text is in every Prism transcript). That wording is Prism's MCP steering block
   with the MCP route replaced by shell commands. It is not the block `prism init --interface cli` writes.
   Both tell the agent to run `prism change-impact` first on a rename or signature change; the shipped CLI
   block states it as "MUST" and the harness block does not. SpannerCG ran with the steering its
@@ -457,6 +457,11 @@ against 3.64x), but an agent has to pick the right name and depth and still filt
   (`prism_allow_heuristic`). Every other Prism cell had compiler-backed analysis for all languages.
 
 ## Reproduce
+
+Use the harness at commit `80940590` for these runs. After it, the harness wording (`CLI_STEERING`) was
+removed so that it cannot be measured by mistake again: the arm `prism_cli` is now what `prism init
+--interface cli` writes (here `prism_cli_shipped`), and `prism_cli_b` is the same on a second build (here
+`prism_cli_shipped_b`).
 
 From `harness/` in this repository:
 

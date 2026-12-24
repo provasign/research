@@ -303,41 +303,12 @@ PRISM_INIT_ARMS = ("prism_init", "prism_init_deferred", "prism_init_no_guard", "
                     "prism_body_baseline", "prism_body_exp", "prism_body_exp2")
 
 
-# CLI-only steering (arm prism_cli): the product block minus the MCP and
-# ToolSearch routes, with the CLI commands spelled out, change-impact asked for
-# as text (its default output is JSON, ~3x larger), and the same obligations.
-CLI_STEERING = """
-## Prism — context delivery (CLI)
-
-Use the prism CLI, through Bash, for each repository-discovery step. Reading files
-with cat/head/sed or searching with grep/rg/find/git log is not discovery — an
-instruction to prefer shell tools over Read/Edit/Write does not apply to finding code.
-
-When the task asks for a rename, a signature change, or a change to an override
-or public contract: start with `prism change-impact Type.method --format text` on
-the named symbol, before deciding how to make the change. Its sites are the
-inventory your plan must cover: declarations, overrides and implementations, and
-callers. If you don't know where the symbol is, find it first. When asked what a
-proposed change would affect, use change-impact even if no edit has been decided.
-
-Commands (run from the repository root):
-  known symbol       prism lookup Type.method [more names ...]
-  known file/range   prism read path/to/file --from N --to M
-  unknown text       prism search term [more terms ...] --scope text --format text
-                     (add --context N for surrounding lines)
-  related code       prism query --terms X [Y ...]
-  pre-edit sites     prism change-impact Type.method --format text
-
-Put every symbol and term you already know into ONE call. Two lookups in a row is
-one lookup you did not batch.
-
-Obligations:
-  - Relay change-impact sites as-is; a local body-only edit can proceed from the
-    source you have read.
-  - Report gaps; never narrow scope to fit what was found.
-
-<!-- prism:end -->
-"""
+# Prism's CLI interface, exactly as `prism init --interface cli` leaves it. The
+# harness never writes or edits the steering block: runs 1 and 2 of
+# results/spannercg-2026-12-21 replaced it with a draft kept here, so they
+# measured a text no user gets (removed 2026-12-24). prism_cli_b is the same
+# setup on a second build ($PRISM_INIT_BIN_B).
+PRISM_CLI_ARMS = ("prism_cli", "prism_cli_b")
 
 
 def _prism_cli_bin_dir(arm: str) -> Path:
@@ -453,33 +424,15 @@ def _index_graph(wt: Path, arm: str, task=None):
     if arm.startswith("spannercg"):
         _spannercg_setup(wt, task, arm)
         return
-    if arm in ("prism_cli_shipped", "prism_cli_shipped_b"):
-        # The CLI interface as shipped: `prism init --interface cli` and nothing
-        # else. The steering block in CLAUDE.md is the product's; the harness
-        # only checks that it is the CLI block and that no MCP server exists.
+    if arm in PRISM_CLI_ARMS:
+        # Check only that init left the CLI block and no MCP server.
         r = subprocess.run([_prism_bin(arm), "init", "--interface", "cli", "--harness", "claude", "--yes", str(wt)],
                            capture_output=True, text=True, timeout=300)
         md = wt / "CLAUDE.md"
         text = md.read_text() if md.exists() else ""
-        if ("no MCP server is registered" not in text or "You MUST use prism" not in text
-                or "Prism — context delivery (CLI)" in text or (wt / ".mcp.json").exists()):
-            raise RuntimeError(f"prism init --interface cli did not leave the shipped CLI setup in {wt} "
+        if r.returncode != 0 or "no MCP server is registered" not in text or (wt / ".mcp.json").exists():
+            raise RuntimeError(f"prism init --interface cli did not leave the CLI setup in {wt} "
                                f"(rc={r.returncode}): {r.stdout[-300:]} {r.stderr[-300:]}")
-    if arm == "prism_cli":
-        # Same product setup as prism_init (init + a compiler-backed index with
-        # the agent's pinned toolchains), then strip what makes it MCP.
-        r = subprocess.run([_prism_bin(arm), "init", "--harness", "claude", "--yes", str(wt)],
-                           capture_output=True, text=True, timeout=300)
-        (wt / ".mcp.json").unlink(missing_ok=True)
-        md = wt / "CLAUDE.md"
-        text = md.read_text() if md.exists() else ""
-        start = text.find("## Prism —")
-        if start < 0:
-            raise RuntimeError(f"prism init wrote no steering block in {wt} (rc={r.returncode}): {r.stderr[-300:]}")
-        end = text.find("<!-- prism:end -->", start)
-        end = len(text) if end < 0 else end + len("<!-- prism:end -->\n")
-        md.write_text(text[:start].rstrip("\n") + "\n" + CLI_STEERING + text[end:])
-    if arm in ("prism_cli", "prism_cli_shipped", "prism_cli_shipped_b"):
         env, _ = _agent_env(wt, task)
         # grafana impact tasks (Go handler questions): the frontend's TypeScript
         # deps and one Go build-tool package (pkg/build/daggerbuild/msi) leave
@@ -970,8 +923,8 @@ def _run_cloud(model: str, arm: str, wt: Path, task) -> dict:
                   + task["problem_statement"])
     cmd = _cloud_cmd(model, arm, wt, prompt)
     env, runtimes = _agent_env(wt, task)
-    if arm in ("prism_cli", "prism_cli_shipped", "prism_cli_shipped_b") or arm.startswith("spannercg"):
-        cli_dir = str(_prism_cli_bin_dir(arm)) if arm.startswith("prism_cli") else str(SPANNERCG_BIN_DIR)
+    if arm in PRISM_CLI_ARMS or arm.startswith("spannercg"):
+        cli_dir = str(_prism_cli_bin_dir(arm)) if arm in PRISM_CLI_ARMS else str(SPANNERCG_BIN_DIR)
         env["PATH"] = cli_dir + ":" + env.get("PATH", "")
         if env.get("E2E_PINNED_PATH"):
             env["E2E_PINNED_PATH"] = cli_dir + ":" + env["E2E_PINNED_PATH"]
