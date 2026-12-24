@@ -36,8 +36,8 @@ every other setup look dearer. The same runs without that question:
 | SpannerCG forced, with `callers` and `impact` | 2.27x | 2.02x |
 | SpannerCG forced, `explore` only | 3.64x | 3.29x |
 
-The conclusion about the graph stands: where it was used, cost was at least twice native. SpannerCG was not
-rerun with three sessions per question; Prism was (run 7), so 0.76x must not be set against SpannerCG's
+The conclusion about the graph stands: on these questions, both setups that used it cost at least twice
+native. SpannerCG was not rerun with three sessions per question; Prism was (run 7), so 0.76x must not be set against SpannerCG's
 single-session figures.
 
 On the nine change-impact questions, one session each (runs 2, 3 and 5):
